@@ -1,0 +1,69 @@
+﻿Phoneme,Description,Comments
+a,open front unrounded vowel,French dame [dam]
+b,voiced bilabial plosive,"English bed [bEd], French bon [bO~]"
+d,voiced alveolar plosive,"English dig [dIg], French doigt [dwa]"
+e,close-mid front unrounded vowel,French blé [ble]
+f,voiceless labiodental fricative,"English five [faIv], French femme [fam]"
+g,voiced velar plosive,"English game [geIm], French longue [lO~g]"
+h,voiceless glottal fricative,English house [haUs]
+i,close front unrounded vowel,"English be [bi:], French oui [wi], Spanish si [si]"
+j,palatal approximant,"English yes [jEs], French yeux [j2]"
+k,voiceless velar plosive,"English skip [skIp], Spanish carro [""karo]"
+l,alveolar lateral approximant,"English lay [leI], French mal [mal]"
+m,bilabial nasal,"English mouse [maUs], French homme [Om]"
+n,alveolar nasal,"English nap [n{p], French non [nO~]"
+n`,retroflex nasal,Swedish hörn [h2:n`]
+o,close-mid back rounded vowel,French veau [vo]
+p,voiceless bilabial plosive,"English speak [spik], French pose [poz], Spanish perro [""pero]"
+r\,alveolar approximant,English red [r\Ed]
+s,voiceless alveolar fricative,"English seem [si:m], French session [sE""sjO~]"
+t,voiceless alveolar plosive,"English stew [stju:], French raté [Ra""te]"
+u,close back rounded vowel,"English boom [bu:m], Spanish su [su]"
+v,voiced labiodental fricative,"English vest [vEst], French voix [vwa]"
+w,labial-velar approximant,"English west [wEst], French oui [wi]"
+z,voiced alveolar fricative,"English zoo [zu:], French azote [a""zOt]"
+A,open back unrounded vowel,"English father [""fA:D@(r\)] (RP and Gen.Am.)"
+D,voiced dental fricative,English then [DEn]
+E,open-mid front unrounded vowel,"French même [mE:m], English met [mEt] (RP and Gen.Am.)"
+F,labiodental nasal,"English emphasis [""EFf@sIs] (spoken quickly, otherwise uses [Emf-])"
+I,near-close front unrounded vowel,English kit [kIt]
+J,palatal nasal,"Spanish año [""aJo], English canyon [""k{J@n] (broad transcription uses [-nj-])"
+N,velar nasal,English thing [TIN]
+O,open-mid back rounded vowel,American English off [O:f]
+P,labiodental approximant,"Dutch west [PEst]/[v\Est], allophone of English phoneme /r\/"
+S,voiceless postalveolar fricative,English ship [SIp]
+T,voiceless dental fricative,English thin [TIn]
+U,near-close back rounded vowel,English foot [fUt]
+U\,near-close central rounded vowel (non-IPA),"English euphoria [jU\""fO@r\i@]"
+W,voiceless labial-velar fricative,Scots when [WEn]
+Z,voiced postalveolar fricative,"English vision [""vIZ@n]"
+.,syllable break,
+"""",primary stress,
+%,secondary stress,"American English pronunciation [pr\@%nVn.si.""eI.S@n]"
+:,long,
+:\,half long,Estonian differentiates three vowel lengths
+-,separator,Polish trzy [t-S1] vs. czy [tS1] (affricate)
+@,schwa,"English arena [@""r\i:n@]"
+@\,close-mid central unrounded vowel,Paicĩ kɘ̄ɾɘ [k@\_M4@\_M]
+@`,r-coloured schwa,"American English color [""kVl@`]"
+{,near-open front unrounded vowel,English trap [tr\{p]
+},close central rounded vowel,Swedish sju [x\}:]; AuE/NZE boot [b}:t]
+1,close central unrounded vowel,"Welsh tu [t1], American English rose's [""r\oUz1z]"
+2,close-mid front rounded vowel,"Danish købe [""k2:b@], French deux [d2]"
+3,open-mid central unrounded vowel,English nurse [n3:s] (RP) or [n3`s] (Gen.Am.)
+3\,open-mid central rounded vowel,Irish tomhail [t3\:l']
+4,alveolar flap,"Spanish pero [""pe4o], American English better [""bE4@`]"
+5,velarized alveolar lateral approximant; also see _e,"English milk [mI5k], Portuguese livro [""5iv4u]"
+6,near-open central vowel,"German besser [""bEs6], Australian English mud [m6d]"
+7,close-mid back unrounded vowel,"Estonian kõik [k7ik], Vietnamese mơ [m7_M]"
+8,close-mid central rounded vowel,Swedish buss [b8s]
+9,open-mid front rounded vowel,"French neuf [n9f], Danish drømme [dR9m@]"
+&,open front rounded vowel,Swedish skörd [x\&d`]
+?,glottal stop,"Cockney English bottle [""bQ?o]"
+*,"undefined escape character, SAMPA's ""conjunctor""",
+<,"begin nonsegmental notation, e.g., SAMPROSA[3]",
+<\,voiced epiglottal fricative,Siwi arˤbˤəʢa (four) [ar_?\b_?\@<\a]
+>,end nonsegmental notation,
+>\,epiglottal plosive,Archi гӀарз (complaint) [>\arz]
+^,upstep,
+!,downstep,

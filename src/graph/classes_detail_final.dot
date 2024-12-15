@@ -1,0 +1,47 @@
+digraph "classes_detail" {
+charset="utf-8"
+rankdir=BT
+"0" [label="{Alphabet|letters : dict\l|get(ref)\lshow()\lspell(_input, casing, fmt)\l}", shape="record"];
+"1" [label="{DialecticPrimitive|moment\lmorphological_class : str\lmorphological_class_id : int\lneural_schema\lvq\l|}", shape="record"];
+"2" [label="{FunctionalTag|gloss_long\lmorphological_class : str\lmorphological_class_id : int\lsyntactic_class\l|}", shape="record"];
+"3" [label="{Idiolect|rules : dict\l|get(code)\l}", shape="record"];
+"4" [label="{Language|alphabet\llexicon\lmorphology\lphonology\lsemantics\lsyntax\ltitle : str\l|get_leipzig(_input)\lget_leipzig_items(_input)\lis_valid_word(_input)\lpronounce(_input)\lread_gloss(_input, level)\lshow_leipzig(_input)\l}", shape="record"];
+"5" [label="{Letter|lower : str\lref\lunicode_seq_lower\lunicode_seq_upper : list\lupper : str\lxsampa\l|is_digraph()\lis_nonstandard()\lis_trigraph()\l}", shape="record"];
+"6" [label="{Lexeme|description\lexp\lgloss\lmorphemes\l|}", shape="record"];
+"7" [label="{Lexicon|lexemes : dict\l|get(code)\l}", shape="record"];
+"8" [label="{Morpheme|description\lgloss\lmorphological_class : NoneType\lmorphological_class_id : int\lvalue : NoneType\l|is_personal_pronoun()\l}", shape="record"];
+"9" [label="{Morphology|morphemes : dict\lmorphosemantics\l|analyze(_input)\lget(code)\lshow()\l}", shape="record"];
+"10" [label="{OntologicalPrimitive|category\ldomainCode\ldomainDescription\lmorphological_class : str\lmorphological_class_id : int\lsupercategory\l|}", shape="record"];
+"11" [label="{Phoneme|description\lxsampa\l|is_consonant()\lis_vowel()\lto_IPA()\l}", shape="record"];
+"12" [label="{Phonology|phonemes : dict\l|get(code)\lshow()\lsound(_input)\l}", shape="record"];
+"13" [label="{PhraseStructure|\l|}", shape="record"];
+"14" [label="{PhraseStructureGrammar|\l|}", shape="record"];
+"15" [label="{Rule|apply\l|}", shape="record"];
+"16" [label="{SemanticRule|formula\l|apply()\l}", shape="record"];
+"17" [label="{Sentence|data\l|}", shape="record"];
+"18" [label="{Sign|manner : str\l|}", shape="record"];
+"19" [label="{SyntacticObject|syntactic_class : NoneType\l|}", shape="record"];
+"20" [label="{SyntacticRule|constituents\lhead\lname\lorder\l|}", shape="record"];
+"21" [label="{SyntaxElement|data\l|}", shape="record"];
+"22" [label="{SyntaxRule|data\l|}", shape="record"];
+"23" [label="{Word|gloss : str\lmorphemes : list\l|}", shape="record"];
+"1" -> "8" [arrowhead="empty", arrowtail="none"];
+"2" -> "8" [arrowhead="empty", arrowtail="none"];
+"5" -> "18" [arrowhead="empty", arrowtail="none"];
+"6" -> "19" [arrowhead="empty", arrowtail="none"];
+"8" -> "19" [arrowhead="empty", arrowtail="none"];
+"10" -> "8" [arrowhead="empty", arrowtail="none"];
+"16" -> "15" [arrowhead="empty", arrowtail="none"];
+"19" -> "18" [arrowhead="empty", arrowtail="none"];
+"20" -> "15" [arrowhead="empty", arrowtail="none"];
+"23" -> "19" [arrowhead="empty", arrowtail="none"];
+"0" -> "4" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="alphabet", style="solid"];
+"3" -> "4" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="semantics", style="solid"];
+"7" -> "4" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="lexicon", style="solid"];
+"9" -> "4" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="morphology", style="solid"];
+"12" -> "4" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="phonology", style="solid"];
+"14" -> "4" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="syntax", style="solid"];
+"8" -> "9" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="morphemes", style="solid"];
+"11" -> "12" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="phonemes", style="solid"];
+"18" -> "0" [arrowhead="diamond", arrowtail="none", fontcolor="red", label="letters", style="solid"];
+}

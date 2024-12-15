@@ -1,0 +1,24 @@
+digraph "classes_detail" {
+charset="utf-8"
+rankdir=BT
+"0" [label="{Abstract|input : str\loperation\lparams\l|apply(arg, debug)\l}", shape="record"];
+"1" [label="{Entity|input\lterm\l|is_constant()\lis_variable()\l}", shape="record"];
+"2" [label="{Expression|formula : NoneType\linput\l|}", shape="record"];
+"3" [fontcolor="red", label="{ForbiddenVariableError|variable_name\lvariable_name\l|}", shape="record"];
+"4" [label="{Formula|arguments\larguments : tuple\lfirst\lfirst\lroot\lroot\lsecond\lsecond : NoneType\lstatement\lstatement : NoneType\lvariable\lvariable\l|bound_variables()\lconstants()\lfree_variables()\lfrom_propositional_skeleton(skeleton, substitution_map)\lfunctions()\lparse(string, debug)\lpropositional_skeleton(substitution_map)\lquantifiers()\lrelations()\lsubstitute(substitution_map, forbidden_variables)\lvariables()\l}", shape="record"];
+"5" [label="{Property|formula\linput\l|}", shape="record"];
+"6" [label="{PropositionalFormula|first\lfirst : NoneType\lroot\lroot\lsecond\lsecond : NoneType\l|is_formula(string, debug)\loperators()\lparse(string)\lparse_polish(string)\lpolish()\lsubstitute_operators(substitution_map)\lsubstitute_variables(substitution_map)\lvariables()\l}", shape="record"];
+"7" [label="{Term|arguments\larguments : tuple\lroot\lroot\l|constants()\lfunctions()\lparse(string)\lsubstitute(substitution_map, forbidden_variables)\lvariables()\l}", shape="record"];
+"8" [label="{__prefix_with_index_sequence_generator|\l|}", shape="record"];
+"0" -> "2" [arrowhead="empty", arrowtail="none"];
+"1" -> "2" [arrowhead="empty", arrowtail="none"];
+"5" -> "2" [arrowhead="empty", arrowtail="none"];
+"2" -> "0" [arrowhead="diamond", arrowtail="none", fontcolor="green", label="operation", style="solid"];
+"2" -> "0" [arrowhead="diamond", arrowtail="none", fontcolor="green", label="operation", style="solid"];
+"2" -> "0" [arrowhead="diamond", arrowtail="none", fontcolor="green", label="operation", style="solid"];
+"4" -> "2" [arrowhead="diamond", arrowtail="none", fontcolor="green", label="formula", style="solid"];
+"6" -> "6" [arrowhead="diamond", arrowtail="none", fontcolor="green", label="first", style="solid"];
+"6" -> "6" [arrowhead="diamond", arrowtail="none", fontcolor="green", label="first", style="solid"];
+"6" -> "6" [arrowhead="diamond", arrowtail="none", fontcolor="green", label="second", style="solid"];
+"7" -> "1" [arrowhead="diamond", arrowtail="none", fontcolor="green", label="term", style="solid"];
+}

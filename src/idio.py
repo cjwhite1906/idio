@@ -29,11 +29,11 @@ from matplotlib import font_manager
 from phonetic_manipulation import phonetic_manipulation
 from typing import Any, Callable, Dict, List, Iterator, Set, Tuple, Type, TypeVar, cast
 from utils.tools import memoized_parameterless_method, contains_subsequence, replace_subsequences, flatten_list, get_list_depth, tuple_to_tree
-from uuid import uuid4
+import secrets
+import string
 from anytree import Node, RenderTree
 from os import listdir
-
-
+from utils.logic import I, VAR_SEQ, Term, Formula
 
 import utils.logic as logic
 import numpy as np
@@ -50,6 +50,11 @@ _sign = {'iso': ' ', 'agg': ' + '} ## TODO: , add {'S1': ' > '} to ksingiak exte
 
 # Character value for the null symbol    
 _NULL_ = chr(int('2205', 16))
+
+# Random id string generation
+def random_string(length=6):
+    alphabet = string.ascii_letters + string.digits
+    return ''.join(secrets.choice(alphabet) for _ in range(length))
 
 
 
@@ -76,7 +81,7 @@ class Sign:
                 {'VERBAL', 'WRITTEN'}, default 'WRITTEN'
 
         """
-        self._id = uuid4()
+        self._id = random_string()
         
         self._qualisign = qual
         if qual != 'VERBAL':
@@ -799,7 +804,7 @@ class SyntacticFeature():
     """A distinguishing feature of a syntactic object, corresponding to its role as a constituent in a syntactic tree structure.
 
     Attributes:
-        code:           Short designator of the feature
+        tag:            Short designator of the feature
         descriptor:     Full description of the usage
     """   
     
@@ -853,7 +858,7 @@ class SyntaxObject(Sign):
             syntactic_class: Syntactic Class to which the object belongs
         """
         super().__init__()
-        self._id = uuid4()
+        self._id = random_string()
         self.constituents = constituents
         self.features = features
             
@@ -868,7 +873,7 @@ class SyntaxObject(Sign):
             The standard string representation of the lexeme.
         """
         
-        return(f'<SyntaxObject> {self.constituents}, K = {{{self.features}}} ({self._id})')  
+        return(f'<SyntaxObject> s = ({", ".join([c.token for c in self.constituents])}), K = {{{self.features.tag}}}  ({self._id})')  
 
 SyntacticChain = List[SyntaxObject] 
 
@@ -889,7 +894,7 @@ class Word(SyntaxObject):
         features (`SyntacticFeatureSet`):       Syntactic features associated with the word.
     """
     
-    def __init__(self, token: str, phonemes: Utterance=None, morphemes: SyntacticChain=None, features: SyntacticFeatureSet=set()):
+    def __init__(self, token: str, phonemes: Utterance=None, morphemes: SyntacticChain=None, features: SyntacticFeatureSet=set(), semantics: str=None):
         """Initializes a `Word` object from a gloss string or SyntacticChain.
 
         Parameters:
@@ -897,6 +902,7 @@ class Word(SyntaxObject):
         """
         super().__init__()
         
+        self.token = token
         self.phonemes = phonemes
             
         if is_morphemic_sequence(morphemes):
@@ -906,9 +912,14 @@ class Word(SyntaxObject):
             raise ValueError('Input contains invalid syntactic objects.')
         
         
-        # Empty by default
         # TODO: Follow syntactic rules to assign features from constituent syntactic objects
+        ## syntactic features (empty by default)
         self.features = features
+        
+        ## semantic meaning (identity-function by default)
+        symbolic, logical = parse_semantic_formula(semantics)
+        self.semantic_exp = symbolic
+        self.semantic_logic = logical
         
             
     def __repr__(self) -> str:
@@ -918,7 +929,21 @@ class Word(SyntaxObject):
             The standard string representation of the word.
         """
         
-        return(f"<Word> `{self.gloss}`") 
+        return(f"<Word> {self.token}: /{self.transcribe()}/ (`{self.gloss}`)") 
+        
+    def transcribe(self, system='IPA') -> str:
+        """The standard phonetic transcription of the Word.
+        
+        Returns:
+            The standard transcription string from the sequence of `Phoneme` objects associated with the standard pronunciation of a `Word`.
+            
+        """
+        if system == 'XSAMPA':
+            return ''.join([p.xsampa for p in self.phonemes])
+        elif system == 'IPA':
+            return ''.join([p.to_IPA() for p in self.phonemes])
+        else:
+            raise ValueError(f"Unsupported transcription system specified: {system}")
         
 
 ## TODO: Associate this with a syntax tree
@@ -935,7 +960,7 @@ class PhraseStructure(SyntaxObject):
     """
     
     def __init__(self, s1: SyntaxObject, s2: SyntaxObject, head_features: SyntacticFeatureSet, syntactic_operation: str):
-        self._id = uuid4()
+        self._id = random_string()
         self.chain: SyntacticChain = (s1, s2)
         self.features: SyntacticFeatureSet = head_features
         
@@ -943,7 +968,7 @@ class PhraseStructure(SyntaxObject):
         
         self.strata = {
             'constituents': (S, s1, s2),
-            'features':     (head_features, s1.features, s2.features),
+            'features':     (head_features, s1.features, s2.features)
         }
         
     
@@ -955,7 +980,7 @@ class PhraseStructure(SyntaxObject):
             The standard string representation of the Phrase Structure.
         """
         
-        return(f'<PhraseStructure> {{{self.features}}} ({self._id})') 
+        return(f'<PhraseStructure> {{{self.features.tag}}}  ({self._id})') 
         
         
     def compose(self, s1: SyntaxObject, s2: SyntaxObject, features: str, operation: str):
@@ -1057,7 +1082,7 @@ class Sentence(SyntaxObject):
             The standard string representation of the word.
         """
         
-        return(f"<Sentence> ({self._id})")
+        return(f"<Sentence>  ({self._id})")
        
  
  
@@ -1076,7 +1101,7 @@ class Rule:
         apply():    Lambda function designating the rule operation.
     """
     
-    apply = lambda self, x: x # by default, applies the identity operation
+    apply = lambda self, x: I(x) # by default, applies the identity operation
     
     def __init__(self):
         pass
@@ -1090,6 +1115,10 @@ class Rule:
         """
         
         return(f'<Rule> (0) I := \lambda x . x') 
+        
+
+class InvalidSequenceLengthError(Exception):
+    pass
 
     
 class SemanticRule(Rule):
@@ -1103,7 +1132,7 @@ class SemanticRule(Rule):
         apply():                        Applies the rule upon some specified inputs.
     """
     
-    def __init__(self, tag: str, formula: str):
+    def __init__(self, tag: str, expression: str):
         """Initializes a `SemanticRule` object from specified input parameters.
 
         Parameters:
@@ -1111,7 +1140,7 @@ class SemanticRule(Rule):
             formula:    {'f1 f2', 'f2 f1'}, default 'f1 f2', this is the order in which the logical functions associated with the individual elements are applied, one upon the other, with respect to the order in which they appear syntactically within the phrase
         """
         self.tag = tag
-        self.formula = formula
+        self.exp = expression
         
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -1121,11 +1150,31 @@ class SemanticRule(Rule):
             The standard string representation of the semantic rule.
         """
         
-        return(f"<SemanticRule> {self.formula.replace(': ',' . ')}")
+        return(f"<SemanticRule> {logic.convert_greeks(self.exp.replace(': ',' . ').replace('lambda ', 'lambda'))}")
 
-    def apply(x, y, z):
-        return eval(formula)
+    def apply(self, seq: SyntacticChain):
+        """Performs the semantic manifestation of the merge-operation
+
+        Returns:
+            A python object corresponding to the resultant logical expression.
+        """
+           
+        ## primitive semantic rules
+        G0 = lambda x: lambda y: lambda z: x(y)(z)
+        G1 = lambda x: lambda y: lambda z: x(z)(y)
         
+        if len(seq) == 2:
+            a, b = seq
+        else:
+            raise InvalidSequenceLengthError("Must specify a sequence of length 2")
+               
+        return eval(self.exp)(a.semantic_logic)(b.semantic_logic)
+
+
+
+       
+
+
 ## TODO: merge() = S1 S2 --> S3 (Understands juxtapose() versus agglutinate() depending on 'A B -> C' versus 'A + B -> C'. Also reads and understands specific morphological/lexical class based on content in square brackets, i.e. 'A[P]' means 'A such that A is a pronoun'
 class SyntaxRule(Rule):
     """Syntax describes the set of syntactic rules which operate on idealized syntactic objects and recursively generate a Phrase Structure corresponding to a grammatically correct sentence. The (more-or-less) objective component of language which is conditioned by common convention and mutual intelligibility.
@@ -1136,7 +1185,7 @@ class SyntaxRule(Rule):
         tag (`str`):                        Short code for the rule.
         head (`tuple`):                     The syntactic feature(s) of the head in the application of the syntactic rule.
         constituents (list[`tuple`]):       The syntactic feature(s) of the constituents in the application of the syntactic rule.
-        merge (`str`):                      The form taken on by the merge operation in the application of the syntactic rule.
+        operation (`str`):                  The form taken on by the merge operation in the application of the syntactic rule.
         
     Methods:
         merge():                        Applies the syntactic rule upon its constituents.
@@ -1156,9 +1205,6 @@ class SyntaxRule(Rule):
         self.constituents = constituents
         self.head = head
         
-        
-        
-       
        
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -1168,22 +1214,28 @@ class SyntaxRule(Rule):
             The standard string representation of the semantic rule.
         """
         
-        a = self.constituents[0]
-        b = self.constituents[1]
+        a = self.constituents[0].tag
+        b = self.constituents[1].tag
         
         if isinstance(a, set): a = '{'+', '.join(a)+'}'
         if isinstance(b, set): b = '{'+', '.join(b)+'}'
         
-        return(f"<SyntaxRule> {{{a}}}{_sign[self.operation]}{{{b}}} {chr(int('2192', 16))} {str(self.head)}")
+        return(f"<SyntaxRule> {{{a}}}{_sign[self.operation]}{{{b}}} {chr(int('2192', 16))} {self.head.tag}")
 
 
     # F := ^alpha ^beta . MERGE(alpha, beta)
-    def apply(self, s1: SyntaxObject, s2: SyntaxObject): 
-        """Performs the syntactic manifestation of the merge operation
+    def apply(self, seq: SyntacticChain): 
+        """Performs the syntactic manifestation of the merge-operation
 
         Returns:
             A Phrase Structure.
         """
+        
+        if len(seq) == 2:
+            s1, s2 = seq
+        else:
+            raise InvalidSequenceLengthError("Must specify a sequence of length 2")
+        
         a = s1.features
         b = s2.features
         
@@ -1191,28 +1243,11 @@ class SyntaxRule(Rule):
         xi_2 = {self.constituents[1]}
         
         ## check that the pair of syntactic objects meets the rule criteria
-        ### DEBUG ###
-        # print(
-            # f"s1.features = {s1.features}", "\n",
-            # f"s2.features = {s2.features}", "\n",
-            # f"xi_1 = {xi_1}", "\n",
-            # f"xi_2 = {xi_2}", "\n",
-            # f"set(s1.features).intersection(xi_1) = {set(s1.features).intersection(xi_1)}", "\n",
-            # f"set(s2.features).intersection(xi_2) = {set(s2.features).intersection(xi_2)}"
-        # )
         if len(set(s1.features).intersection(xi_1)) > 0 and len(set(s2.features).intersection(xi_2)) > 0:
             
-            ## TODO: account for syntactic rules with multi-feature constituents
-            # a_xi_1 = '.'.join(set(a).intersection(xi_1))
-            # b_xi_2 = '.'.join(set(b).intersection(xi_2))
-            
-            # _s1 = copy.deepcopy(s1)
-            # _s2 = copy.deepcopy(s2)
-            
-            # _s1.features = (a_xi_1)
-            # _s2.features = (b_xi_2)
-            
+            ## TODO: account for syntactic rules with multi-feature constituents (?)
             return PhraseStructure(s1, s2, self.head, self.operation)
+            
         else:
             raise ValueError("Constituents do not match the syntactic features necessary to apply this rule!")
         
@@ -1231,6 +1266,16 @@ class GrammarRule(Rule):
             The standard string representation of the semantic rule.
         """
         return(f'<GrammarRule> ({self.syntactic_rule.__repr__()}  :  {self.semantic_rule.__repr__()})')
+    
+    # F : G
+    def apply(self, seq: SyntacticChain): 
+        """Carries out both aspects of the linguistic merge-operation.
+
+        Returns:
+            A syntactic phrase structure and logical expression.
+        """
+        return self.syntactic_rule.apply(seq), self.semantic_rule.apply(seq)
+        
         
         
 ## TODO: analyze() - takes 
@@ -1313,15 +1358,16 @@ class Language:
         }
         
         SCHEMA_GRAMMAR = {
-            '_grammarDID':      'int', 
-            'Tag':              'str', 
-            'GrammarRule':      'GrammarRule',
-            'Tag':              'str',
-            'SyntaxRule':       'SyntaxRule',
-            'SemanticRuleName': 'str',
-            'SemanticRule':     'SemanticRule',
-            'Description':      'str', 
-            'Comments':         'str'
+            '_grammarDID':              'int', 
+            'Tag':                      'str', 
+            'GrammarRule':              'GrammarRule',
+            'Tag':                      'str',
+            'SyntaxRule':               'SyntaxRule',
+            'SemanticRuleName':         'str',
+            'SemanticRuleExpression':   'str',
+            'SemanticRule':             'SemanticRule',
+            'Description':              'str', 
+            'Comments':                 'str'
         }
         
         # Dict to contain Struct datasets
@@ -1392,11 +1438,6 @@ class Language:
         self.struct['syntax'] = self.struct['syntax'][list(SCHEMA_SYNTAX.keys())]
         
         
-        # Semantics
-        ## create SemanticRule objects
-        G0 = SemanticRule('G0','lambda x, y, z: xyz')
-        G1 = SemanticRule('G1','lambda x, y, z: xzy')
-        
         # Lexicon
         ## post-process
         self.struct['lexicon'] = self.struct['lexicon'][list(SCHEMA_LEXICON.keys())]
@@ -1404,8 +1445,8 @@ class Language:
         
         # Update-Semantic Program Rules (L : FF |-> GG)
         ## add SemanticRule column
-        assert set(self.struct['grammar'].SemanticRuleName.unique()) <= {'G0', 'G1'}
-        self.struct['grammar']['SemanticRule'] = np.where(self.struct['grammar']['SemanticRuleName']=='G0', G0, G1)
+        for key, row in self.struct['grammar'].iterrows():
+            self.struct['grammar']['SemanticRule'] = SemanticRule(row['SemanticRuleName'], row['SemanticRuleExpression'])
         ## add SyntaxRule column
         self.struct['grammar'] = self.struct['grammar'].merge(self.struct['syntax'][['Tag','SyntaxRule']].rename(columns={'Tag':'SyntaxRuleName'}), how='left', on='SyntaxRuleName')
         ## add GrammarRule column
@@ -1527,16 +1568,20 @@ class Language:
                     morphemes: MorphemicSequence = tuple([Morpheme(gloss=morphemic_segments[0], sign=self.read(text_segments))])
                 else:
                     morphemes: MorphemicSequence = tuple([Morpheme(m, self.read(s)) for m, s in list(zip(morphemic_segments, text_segments))])
+                    
+                ## if lexicon entry contains a formula specifying some associated expression of semantic meaning, get this logical content as a python object
+                exp = self.struct['lexicon'].set_index('Token').loc[token, 'SemanticContentExpression']
+                semantics = I if pd.isna(exp) else exp
                 
-                return Word(token, phonemes=phonemes, morphemes=morphemes, features=features)
+                return Word(token, phonemes=phonemes, morphemes=morphemes, features=features, semantics=semantics)
                 
             else:
                 
                 raise ValueError(f"No valid word understood to have spelling '{spelling}'.")
         
     
-    def pronounce(self, _input: Letter) -> Utterance:
-        """The standard phonetic pronunciation of a letter.
+    def sound_out(self, _input: Letter) -> Utterance:
+        """The standard phonetic pronunciation of a letter as it is understood in a given Language.
         
         Returns:
             The standard pronunciation of the letter as an utterance containing a sequence of exactly 1 `Phoneme` object.
@@ -1559,34 +1604,6 @@ class Language:
             raise TypeError("Unsupported type")
 
 ############################################################################################### FROM OLD COMBINED ksingiak.py    
-
-    def pronounce(self, _input) -> Utterance:
-        """The standard phonetic pronunciation of the input given.
-        
-        Returns:
-            The standard pronunciation of the letter as an utterance containing a sequence of `Phoneme` objects.
-            
-        """
-        
-        
-        
-        if isinstance(_input, Morpheme):
-            letter_seq = self.alphabet.spell(_input, fmt='Letter')
-            phoneme_seq = [self.phonology.sound(l)[0] for l in letter_seq if l != _NULL_]
-            output : Utterance = phoneme_seq
-            return(output)
-            
-            
-        elif isinstance(_input, Word):
-            morpheme_seq = _input.morphemes
-            output : Utterance = flatten_list([self.pronounce(m) for m in morpheme_seq])
-            return(output)
-            
-        
-        #TODO: `Sentence`
-            
-        else:
-            raise TypeError(f"Unsupported type: {type(_input)}")
      
      
     def decode_gloss(self, _input: str, level='sentences'):
@@ -1895,7 +1912,24 @@ def is_morphemic_sequence(_input: list) -> bool:
     Returns:
         `True` if input is an Utterance, `False` otherwise
     """
-    return(set([isinstance(s, Morpheme) for s in _input]) == {True})    
+    return(set([isinstance(s, Morpheme) for s in _input]) == {True})  
+
+def parse_semantic_formula(symbolic: str, varindex: int = 0) -> object:
+    """Reads in a semantic expression string as a python object.
+    
+    Returns:
+        A predicate-logical `Term` if the expression string encodes a logical constant
+        A python lambda-function if the expression string encodes a lambda-abstract
+    """
+    if not symbolic:
+        return 'lambda x: x', I
+    
+    if re.search('__var__', symbolic):
+        symbolic = symbolic.replace('__var__', VAR_SEQ[varindex])
+        
+    logical = eval(symbolic)
+        
+    return symbolic, logical
 
   
   

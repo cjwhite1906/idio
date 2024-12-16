@@ -3,3 +3,4 @@ a,a,INDEF,@,"lambda zeta: (lambda phi: Formula('E', __var__, Formula('&', zeta(_
 man,man,man,m{n,"lambda x: Formula('_man', [Term(x)])",1,CN,,
 dog,dog,dog,dOg,"lambda x: Formula('_dog', [Term(x)])",1,CN,,
 man's,man-'s,man-POSS,m{nz,,1,Det,,
+Cameron,Cameron,Cameron,k{mr@n,Term('c'),1,PN,,

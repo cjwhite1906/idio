@@ -61,8 +61,12 @@ _GREEKS_ = {
     'eta':      chr(int('03B7', 16))
 }
 
-ALPHA_VAR_SEQ = ['x','y','z','u','v','w']
+VAR_SEQ = ('x','y','z','u','v','w')
 
+
+##TODO: Other combinaors as needed
+# ===== COMBINATORIAL LOGIC
+I = lambda x : x
 
     
 def convert_greeks(s: str) -> str:

@@ -1,0 +1,45 @@
+{
+	"phonology": {
+		"_phonemeDID":					"int", 
+		"Phoneme":						"str", 
+		"Description":					"str", 
+		"Comments":						"str"
+	},
+	
+	"lexicon": {
+		"_lexDID":                      "int", 
+		"Token":                        "str", 
+		"GlossString":                  "str",
+		"GlossMorphemic":               "str",
+		"PhonemicContentXSAMPA":        "str",
+		"SemanticContentExpression":    "str",
+		"IsWord":                       "int",
+		"SyntacticFeatureCodes":        "str",
+		"Description":                  "str", 
+		"Comments":                     "str"
+	},
+	
+	"syntax": {
+		"_syntaxDID":					"int", 
+		"Tag":							"str", 
+		"Formula":						"str",
+		"IsPrimitive":					"int",
+		"SyntacticFeature":				"SyntacticFeature",
+		"SyntaxRule":					"SyntaxRule",
+		"Description":					"str", 
+		"Comments":						"str"
+	},
+	
+	"grammar": {
+		"_grammarDID":					"int", 
+		"Tag":							"str", 
+		"GrammarRule":					"GrammarRule",
+		"Tag":							"str",
+		"SyntaxRule":					"SyntaxRule",
+		"SemanticRuleName":				"str",
+		"SemanticRuleExpression":		"str",
+		"SemanticRule":					"SemanticRule",
+		"Description":					"str", 
+		"Comments":						"str"
+	}
+}

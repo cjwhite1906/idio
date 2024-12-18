@@ -29,17 +29,20 @@ from matplotlib import font_manager
 from phonetic_manipulation import phonetic_manipulation
 from typing import Any, Callable, Dict, List, Iterator, Set, Tuple, Type, TypeVar, cast
 from utils.tools import memoized_parameterless_method, contains_subsequence, replace_subsequences, flatten_list, get_list_depth, tuple_to_tree
-import secrets
-import string
 from anytree import Node, RenderTree
-from os import listdir
-from utils.logic import I, VAR_SEQ, Term, Formula
+from os import listdir, path
+from utils.logic import I, VAR_SEQ, Term, Formula, Model
+
 
 import utils.logic as logic
 import numpy as np
 import pandas as pd
 import re
 import copy
+import json
+import secrets
+import string
+import time
 
 
 # Create `phonetic_manipulation` objects
@@ -98,7 +101,7 @@ class Sign:
             The standard string representation of the sign.
         """
         
-        return(f'<Sign> ({self._qualisign}, {self._id})') 
+        return(f'<Sign> ({self._qualisign}, #{self._id})') 
         
         
 
@@ -873,7 +876,7 @@ class SyntaxObject(Sign):
             The standard string representation of the lexeme.
         """
         
-        return(f'<SyntaxObject> s = ({", ".join([c.token for c in self.constituents])}), K = {{{self.features.tag}}}  ({self._id})')  
+        return(f'<SyntaxObject> s = ({", ".join([c.token for c in self.constituents])}), K = {{{self.features.tag}}}  (#{self._id})')  
 
 SyntacticChain = List[SyntaxObject] 
 
@@ -980,7 +983,7 @@ class PhraseStructure(SyntaxObject):
             The standard string representation of the Phrase Structure.
         """
         
-        return(f'<PhraseStructure> {{{self.features.tag}}}  ({self._id})') 
+        return(f'<PhraseStructure> {{{self.features.tag}}}  (#{self._id})') 
         
         
     def compose(self, s1: SyntaxObject, s2: SyntaxObject, features: str, operation: str):
@@ -1082,7 +1085,7 @@ class Sentence(SyntaxObject):
             The standard string representation of the word.
         """
         
-        return(f"<Sentence>  ({self._id})")
+        return(f"<Sentence>  (#{self._id})")
        
  
  
@@ -1287,88 +1290,49 @@ class GrammarRule(Rule):
 ## RuleSet = List[Tuple[Rule, Rule]] 
      
 class Language:
-    """Models the apparatus by which a dynamic update-semantic system is materialized, wherein a set of conventions are adopted concerning the function of a finite set of syntactic rules and semantic rules, together associating the operations involving some particular set of signs with the logical characterization of updates on information-states.
+    """Models the apparatus by which a language is materialized, wherein a set of conventions are adopted concerning the function of a finite set of syntactic rules and semantic rules, together associating the operations involving some particular set of signs with the logical characterization of updates on information-states within a dynamic update-semantic system.
 
     Attributes:
-        title (`str`):                          The title card for the ksingiak language model.
-        phonology (`Phonology`):                The system of all sounds used in the language.
-        alphabet (`Alphabet`):                  The system of all symbols used to write the language.
-        morphology (`Morphology`):              The system of all morphemes used in the language.
-        lexicon (`Lexicon`):                    The lexical inventory setting up the words used in the language.
-        semantics (`Idiolect`):                 The system of semantic rules of the language.
-        syntax (`PhraseStructureGrammar`):      The system of syntactic rules of the language.
-        _fmt_string (`str`):                    Formatting string used for HTML output.
+        struct (`dict`): The key-value structure containing all of the linguistic-analytic data that define a language. These are understood to contain, at a minimum, the following entries:
+            alphabet:       The system of all symbols used to write the language.
+            grammar:        The pairing of syntactic rules and semantic rules constituting the use of the language.
+            lexicon:        The lexical inventory setting up the words and morphemes used in the language.
+            phonology:      The system of all sounds used in the language.
+            syntax:         The system of syntactic rules of the language.
+            
+        _fmt_string (`str`): Formatting string used for HTML output.
         
     Methods:
         decode_gloss():         Produce a `MorphemicSequence`, `SyntacticChain`, `Word`, or `Sentence` from a gloss string.
+        display():              Show some linguistic analytic data as a table.
         get_leipzig_items():    Returns the lines of the Leipzig gloss of a `Morpheme` with proper hyphenation.
         get_leipzig():          Returns an HTML table for the standard Leipzig gloss of a `Morpheme`.
         is_valid_word():        Checks if a SyntacticChain or Utterance constitutes a grammatically-recognized word in the language.
         pronounce():            Produce an `Utterance` from a `Morpheme`, `Word`, or `Sentence`.
+        read():                 Ingest a sequence of letters of the alphabet understood by the language.
         show_leipzig():         Displays an HTML rendering of the standard Leipzig gloss of the input given.
+        sound_out():            Give the phonetic transcription of a letter of the alphabet of a language.
+        word():                 Get a word which is understood in the language.
     """
     
     
     
-    def __init__(self, struct: dict):
-        """Initializes a `Language` object from its supporting datasets. By default, assumes we are building a model of the ksingiak language.
+    def __init__(self, struct: dict, name: str='Unnamed'):
+        """Initializes a `Language` object from its supporting datasets.
 
         Parameters:
-            features: the objects containing all linguistic features of the model. Since we are by default creating a model for the ksingiak language, the constructor is expecting `features` to contain the gollowing keys:
-                (a) 'Phonology'
-                (b) 'Alphabet'
-                (c) 'Morphology'
-                (d) 'Lexicon'
-                (e) 'Syntax'
-                (e) 'Semantics'
-                (e) 'UpdateRules'
+            struct:     Key-value structure containing all linguistic features of the model. Obtained by calling `idio.load()` 
+                        and supplying the appropriate directory path.
+            name:       Name of the language, i.e. 'English', 'French', etc.
+            
         """
         
-        # Struct Schemas
-        
-        SCHEMA_PHONOLOGY = {
-            '_phonemeDID':  'int', 
-            'Phoneme':      'str', 
-            'Description':  'str', 
-            'Comments':     'str'
-        }
-        
-        SCHEMA_LEXICON = {
-            '_lexDID':                      'int', 
-            'Token':                        'str', 
-            'GlossString':                  'str',
-            'GlossMorphemic':               'str',
-            'PhonemicContentXSAMPA':        'str',
-            'SemanticContentExpression':    'str',
-            'IsWord':                       'int',
-            'SyntacticFeatureCodes':        'str',
-            'Description':                  'str', 
-            'Comments':                     'str'
-        }
-        
-        SCHEMA_SYNTAX = {
-            '_syntaxDID':           'int', 
-            'Tag':                  'str', 
-            'Formula':              'str',
-            'IsPrimitive':          'int',
-            'SyntacticFeature':     'SyntacticFeature',
-            'SyntaxRule':           'SyntaxRule',
-            'Description':          'str', 
-            'Comments':             'str'
-        }
-        
-        SCHEMA_GRAMMAR = {
-            '_grammarDID':              'int', 
-            'Tag':                      'str', 
-            'GrammarRule':              'GrammarRule',
-            'Tag':                      'str',
-            'SyntaxRule':               'SyntaxRule',
-            'SemanticRuleName':         'str',
-            'SemanticRuleExpression':   'str',
-            'SemanticRule':             'SemanticRule',
-            'Description':              'str', 
-            'Comments':                 'str'
-        }
+        # Struct Schemas       
+        with open(path.dirname(path.abspath(__file__)) + "/utils/schemata.json", "r") as f:
+            schema = json.load(f)
+                
+        # name of the language
+        self.name = name
         
         # Dict to contain Struct datasets
         self.struct = struct
@@ -1376,7 +1340,7 @@ class Language:
 
         # # Phonology
         ## post-process
-        self.struct['phonology'] = self.struct['phonology'][list(SCHEMA_PHONOLOGY.keys())]
+        self.struct['phonology'] = self.struct['phonology'][list(schema['phonology'].keys())]
         
         # # Alphabet
         # self.alphabet = Alphabet(data=features['Alphabet']) if 'Alphabet' in features.keys() else None
@@ -1435,12 +1399,12 @@ class Language:
                 self.struct['syntax'].loc[key, 'SyntacticFeature'] = SyntacticFeature(row['Tag'], row['Description'])
                 
         ## post-process
-        self.struct['syntax'] = self.struct['syntax'][list(SCHEMA_SYNTAX.keys())]
+        self.struct['syntax'] = self.struct['syntax'][list(schema['syntax'].keys())]
         
         
         # Lexicon
         ## post-process
-        self.struct['lexicon'] = self.struct['lexicon'][list(SCHEMA_LEXICON.keys())]
+        self.struct['lexicon'] = self.struct['lexicon'][list(schema['lexicon'].keys())]
         
         
         # Update-Semantic Program Rules (L : FF |-> GG)
@@ -1455,7 +1419,7 @@ class Language:
         for key, row in self.struct['grammar'].iterrows():
             self.struct['grammar'].loc[key, 'GrammarRule'] = GrammarRule(row['Tag'], F=row['SyntaxRule'], G=row['SemanticRule'])
         ## post-process
-        self.struct['grammar'] = self.struct['grammar'][list(SCHEMA_GRAMMAR.keys())]
+        self.struct['grammar'] = self.struct['grammar'][list(schema['grammar'].keys())]
         
         
         # Formatting string for html output
@@ -1484,7 +1448,7 @@ class Language:
             The standard string representation of the current language model.
         """
         
-        return(self.title)
+        return(f"<Language> {self.name}")
         
     
     def display(self, item: str) -> pd.DataFrame:
@@ -1710,10 +1674,7 @@ class Language:
             
            
         
-        return(tokens)
-            
-    
-    
+        return(tokens)  
     
     def get_leipzig_items(self, _input: Morpheme) -> tuple:
         """Gets the lines of the standard Leipzig gloss of a morpheme with appropriate morpheme-boundary hyphens.
@@ -1876,8 +1837,104 @@ class Language:
             raise TypeError("Unsupported type.")
 
 
+class InformationState:
+    """An information-state
+    
+    Attributes:
+        _id:            Unique identifier for the information-state.
+        model:          The semantic model suppkying contextual logical content to the information-state.
+        time:           The moment in time at which the information-state is intuited.
+        domain:         All entities accessible to the information-state.
+        propositions:   All atomic expressions asserted as true in the information-state.
+        rel:
+        irrel:
+        topic:          
+        
+        
+    """
+    def __init__(self, model: Model):
+        """Initializes an `InformationState` object from its relevant semantic model.
+
+        Parameters:
+            model:     A semantic model defined by some universe of objects and interpretation-function specified by a collection of atomic property-entity inherences.
+            
+        """       
+        
+        self._id = random_string()                
+        self.model = model
+        
+        # get UTC time, formatted as 'HH:MM:SS'
+        utc_time = time.gmtime()
+        self.time = time.strftime("%H:%M:%S", utc_time)
+        
+        
+    
+    @memoized_parameterless_method
+    def __repr__(self) -> str:
+        """Computes the string representation of the current language model. Outputs the domain and propositional content, cutting off the sequence of elements past third item. Also outputs the time and unique identifier.
+
+        Returns:
+            The standard string representation of the current language model.
+        """
+        symbols = {obj: term for term, obj in self.model.constant_interpretations.items()}
+
+        domain, propositions = [], []
+        elipses_1, elipses_2 = '', ''
+        cutoff = 3
+
+        i = 0
+        for obj, term in symbols.items():
+            if i < cutoff:
+                domain.append(f"{term} : {obj}")
+                i += 1
+            elif i == cutoff:
+                elipses_1 = ', ...'
+                i += 1
+            else:
+                break
 
 
+        j = 0
+        for R, inherent_subset in self.model.relation_interpretations.items():
+            if j < cutoff:
+                for inherents in inherent_subset:
+                    if j < cutoff:
+        #                 print(R, inherents)
+                        propositions.append(str(Formula(R, [Term(symbols[x]) for x in inherents])))
+                        j += 1
+                    elif j == cutoff:
+                        elipses_2 = ', ...'
+                        j += 1
+                    else:
+                        break
+            else:
+                break
+                        
+        for f, graph in self.model.function_interpretations.items():
+            print(j)
+            if j < cutoff:
+                for _input, _output in graph.items():
+                    if j < cutoff:
+        #                 print(f, _input, _output)
+                        propositions.append(str(Formula('=', [Term(f, [Term(symbols[x]) for x in _input]), Term(_output)])))
+                        j += 1
+                    elif j == cutoff:
+                        elipses_2 = ', ...'
+                        j += 1
+                    else:
+                        break
+            else:
+                break
+                
+        
+        return(f"<InformationState> D = {{{', '.join(domain)}{elipses_1}}}, {chr(int('0393', 16))} = {{{', '.join(propositions)}{elipses_2}}}, t = {self.time}  (#{self._id})")
+    
+    
+    def evaluate(self, formula: Formula) -> bool:
+        """Returns the rational truth-valuation of a logical `Formula` with respect to the present information-state.
+        """
+        return self.model.evaluate_formula(formula)
+    
 
 def is_utterance(_input: list) -> bool:
     """Checks whether input is an Utterance, i.e. an ordered sequence of `Phoneme` objects.
@@ -1930,12 +1987,11 @@ def parse_semantic_formula(symbolic: str, varindex: int = 0) -> object:
     logical = eval(symbolic)
         
     return symbolic, logical
-
   
   
-def load(path: str) -> Language:
+def load(path: str, name: str='Unnamed') -> Language:
     
-    # preprocess - drop '/' fronm end
+    # preprocess - drop '/' from end
     path = path[:-1] if path[-1] == '/' else path
     
     # get struct directory contents
@@ -1955,10 +2011,72 @@ def load(path: str) -> Language:
     syntax = pd.read_csv(f'{path}/struct/syntax.csv').reset_index(names='_syntaxDID')
     lexicon = pd.read_csv(f'{path}/struct/lexicon.csv').reset_index(names='_lexDID')
     
-    # instantiate and return Language object
+    # instantiate and return `Language` object
     return Language({
         'phonology':    phonology,
         'grammar':      grammar,
         'syntax':       syntax,
         'lexicon':      lexicon
-    })
+    }, name=name)
+    
+
+def load_information_state(path: str) -> InformationState:
+    
+    # preprocess - drop '/' from end
+    path = path[:-1] if path[-1] == '/' else path
+    
+    # load datasets
+    with open(path, "r") as f:
+        data = json.load(f)
+    
+    
+    # check all necessary components present
+    assert 'universe' in data
+    assert 'constant_interpretations' in data
+    assert 'relation_interpretations' in data
+    assert 'function_interpretations' in data
+    
+    # get and preprocess `Model` parameters
+    universe = set(data['universe'])
+    constant_interpretations = data['constant_interpretations']
+    relation_interpretations = {R: set([tuple(inherents) for inherents in inherent_subset]) for R, inherent_subset in data['relation_interpretations'].items()}
+    function_interpretations = {f: set([{tuple(_input): _output} for _input, _output in graph.items()]) for f, graph in data['function_interpretations'].items()}
+    
+    # instantiate `Model` object
+    model = Model(universe=universe, constant_interpretations=constant_interpretations, relation_interpretations=relation_interpretations, function_interpretations=function_interpretations)
+    
+    
+    # instantiate and return `InformationState` object
+    return InformationState(model=model) 
+ 
+ 
+def load_builtin(item: str) -> object:
+    """Loads a built-in object from the `idio` package.
+    """
+    dir = path.dirname(path.abspath(__file__)).replace('\\','/')
+    
+    
+    objects = {
+        "eng": {
+            "type": "Language",
+            "args": {"name": "English"}
+        },
+        "socrates": {
+            "type": "InformationState",
+            "args": {}
+        }
+    }
+    
+    # try:
+    _type = objects[item]['type']
+    kwargs = objects[item]['args']
+    
+    if _type == 'Language':    
+        return load(f"{dir}/../language/{item}", **kwargs)
+    elif _type == 'InformationState':
+        return load_information_state(f"{dir}/../language/eng/models/{item}.json")
+    else:
+        return None
+            
+    # except:
+        # raise ValueError(f"Item {item} not recognized.")

@@ -1645,6 +1645,7 @@ class Model(Generic[T]):
             for arguments in function_interpretation:
                 assert len(arguments) == arity
                 for argument in arguments:
+                    ## print(argument, universe) ### DEBUG ###
                     assert argument in universe
                 assert function_interpretation[arguments] in universe
             function_arities[function] = arity

@@ -1,13 +1,12 @@
 {
-	"universe": ["Socrates", "Cam", "Lore"],
+	"objective_domain": ["Socrates", "Cam", "Lore"],
 	"constant_interpretations": {
 		"a": "Socrates", 
 		"b": "Lore",
 		"c": "Cam"
     },
-	"relation_interpretations": {
+	"property_interpretations": {
         "_man": [["Socrates"], ["Cam"]], 
         "_mortal": [["Socrates"], ["Cam"], ["Lore"]]
-    },
-	"function_interpretations": {}
+    }
 }

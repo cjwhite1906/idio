@@ -43,6 +43,7 @@ import json
 import secrets
 import string
 import time
+import random
 
 
 # Create `phonetic_manipulation` objects
@@ -1844,24 +1845,35 @@ class InformationState:
         _id:            Unique identifier for the information-state.
         model:          The semantic model suppkying contextual logical content to the information-state.
         time:           The moment in time at which the information-state is intuited.
-        domain:         All entities accessible to the information-state.
+        domain:         The so-called "subjective domain" of all logical entities accessible to the information-state.
+        topic:          The domain of focus containing only those topic-relevant logical entities.
         propositions:   All atomic expressions asserted as true in the information-state.
-        rel:
-        irrel:
         topic:          
+        
+    Methods:
+        attend():       Place an entity or set of entities into the topic of focus.
+        evaluate():     Get the correspondence truth-valuation of an expression in an information-state.
+        interpret():    Get the object-domain referrent of an entity in the domain of an information-state.
+        irrelevant():
+        relevant():
         
         
     """
-    def __init__(self, model: Model):
+    def __init__(self, model: Model, topic: set={}):
         """Initializes an `InformationState` object from its relevant semantic model.
 
         Parameters:
-            model:     A semantic model defined by some universe of objects and interpretation-function specified by a collection of atomic property-entity inherences.
+            model:     A semantic model defined by some objective domain (or universe) of objects and interpretation-function specified by a collection of atomic property-entity inherences.
             
         """       
         
         self._id = random_string()                
         self.model = model
+        
+        self.domain = set(self.model.constant_interpretations.keys())
+        
+        # domain of focus
+        self.topic = {Term(x) for x in topic}
         
         # get UTC time, formatted as 'HH:MM:SS'
         utc_time = time.gmtime()
@@ -1878,48 +1890,55 @@ class InformationState:
         """
         symbols = {obj: term for term, obj in self.model.constant_interpretations.items()}
 
-        domain, propositions = [], []
-        elipses_1, elipses_2 = '', ''
+        dom, prop = [], []
+        elipses_1, elipses_2, elipses_top = '', '', ''
+        etc = ', ...'
         cutoff = 3
 
+        # preview domain
         i = 0
         for obj, term in symbols.items():
             if i < cutoff:
-                domain.append(f"{term} : {obj}")
+                dom.append(f"{term} : {obj}")
                 i += 1
             elif i == cutoff:
-                elipses_1 = ', ...'
+                elipses_1 = etc
                 i += 1
             else:
                 break
+                
+        # preview topic
+        if len(self.topic) > cutoff:
+            top = random.sample(self.topic, cutoff)
+            elipses_top = etc
+        else:
+            top = self.topic
 
-
+        # preview propositional content
         j = 0
         for R, inherent_subset in self.model.relation_interpretations.items():
             if j < cutoff:
                 for inherents in inherent_subset:
                     if j < cutoff:
-        #                 print(R, inherents)
-                        propositions.append(str(Formula(R, [Term(symbols[x]) for x in inherents])))
+                        prop.append(str(Formula(R, [Term(symbols[x]) for x in inherents])))
                         j += 1
                     elif j == cutoff:
-                        elipses_2 = ', ...'
+                        elipses_2 = etc
                         j += 1
                     else:
                         break
             else:
                 break
-                        
+        
         for f, graph in self.model.function_interpretations.items():
             print(j)
             if j < cutoff:
                 for _input, _output in graph.items():
                     if j < cutoff:
-        #                 print(f, _input, _output)
-                        propositions.append(str(Formula('=', [Term(f, [Term(symbols[x]) for x in _input]), Term(_output)])))
+                        prop.append(str(Formula('=', [Term(f, [Term(symbols[x]) for x in _input]), Term(_output)])))
                         j += 1
                     elif j == cutoff:
-                        elipses_2 = ', ...'
+                        elipses_2 = etc
                         j += 1
                     else:
                         break
@@ -1927,14 +1946,105 @@ class InformationState:
                 break
                 
         
-        return(f"<InformationState> D = {{{', '.join(domain)}{elipses_1}}}, {chr(int('0393', 16))} = {{{', '.join(propositions)}{elipses_2}}}, t = {self.time}  (#{self._id})")
+        return(f"<InformationState> t = {self.time}, D = {{{', '.join(dom)}{elipses_1}}}, T = {{{', '.join([str(x) for x in top])}{elipses_top}}}, {chr(int('0393', 16))} = {{{', '.join(prop)}{elipses_2}}}  (#{self._id})")
     
     
-    def evaluate(self, formula: Formula) -> bool:
-        """Returns the rational truth-valuation of a logical `Formula` with respect to the present information-state.
+    def attend(self, topic: object):
+        """Places an entity or set of entities into the topic of focus.
         """
-        return self.model.evaluate_formula(formula)
+        if isinstance(topic, str):
+            topic = {topic}
+        elif isinstance(topic, set):
+            pass
+        else:
+            raise TypeError("Parameter `topic` must be a string or set of strings!")
+        
+        # verify that the topic specifies a set of terms already present in the domain of the information-state
+        assert len(topic & self.model.constant_interpretations.keys()) > 0
+        
+        return InformationState(self.model, topic=({str(x) for x in self.topic} | topic))
+        
     
+    # TODO: Incorporate the `function_interpretations` attribute of the `logic.Model` class
+    def propositions(self, focus: set=None, fmt: str='model_params') -> set:
+        """Returns the propositional content of the present information-state.
+        
+        Parameters:
+            focus:      A topic-domain used to generate only a focused subset of the total propositional content, 
+                        if applicable.   
+            fmt:    Desired output type
+                Options:
+                    'model_params'      tuple of objects specifying property-inherents and functional input-outputs, for use as 
+                                        parameters of `logic.Model()` constructor.
+                    'set'               python set of logical expressions
+                
+        """
+        if focus:
+            top = self.topic
+            
+            
+            topic_constant_interpretations = {term: obj for term, obj in self.model.constant_interpretations.items() if term in {str(x) for x in top}}
+            topic_obj_domain = set(self.model.universe) & {self.model.constant_interpretations[str(x)] for x in top}
+            obj_symbols = {obj: term for term, obj in self.model.constant_interpretations.items() if obj in topic_obj_domain}
+
+            topic_property_interpretations = {R: set([tuple(inherents) for inherents in inherent_subset if len(topic_obj_domain & set(inherents)) > 0]) for R, inherent_subset in self.model.relation_interpretations.items()}
+            
+            topic_function_interpretations = {f: set([{tuple(_input): _output} for _input, _output in graph.items() if len(topic_obj_domain & set(_input) & set(_output)) > 0]) for f, graph in self.model.function_interpretations.items()}
+            
+            if fmt == 'model_params':
+                return topic_property_interpretations ##, topic_function_interpretations
+            elif fmt == 'set':
+                props = set([Formula(R, flatten_list([[Term(obj_symbols[x]) for x in inherents] for inherents in inherent_subset])) for R, inherent_subset in topic_property_interpretations.items()])
+  
+                # TODO: Handle topic_function_interpretations
+                ## print([[(f, _input, _output) for _input, _output in graph.items()] for f, graph in topic_function_interpretations.items()])
+                
+                return props ## (props | funcs)
+            
+        else:
+            return self.model.relation_interpretations ## , self.model.function_interpretations
+            
+    
+    def evaluate(self, formula: Formula, topic_relevance: bool=False) -> bool:
+        """Returns the rational truth-valuation of a logical `Formula` with respect to the present information-state.
+        
+        Parameters:
+            topic_relevance:    If `True`, interprets the expression if and only if it is relevant to an entity in the 
+                                topic-domain, else returns None. If `False`, interprets the expression in the scope of the entire domain.                            
+        """
+        if topic_relevance:
+            # check that the formula is relevant to the topic domain
+            top = self.topic
+            topic_constant_interpretations = {term: obj for term, obj in self.model.constant_interpretations.items() if term in {str(x) for x in top}}
+            topic_obj_domain = set(self.model.universe) & {self.model.constant_interpretations[str(x)] for x in top}
+            
+            # get propositional content in focus
+            # TODO: incorporate `function_interpretations` here as well
+            P = self.propositions(focus=top)
+
+            # generate a new topic-model based only upon the topic-domain and propositional content in focus
+            topic_model = Model(topic_obj_domain, topic_constant_interpretations, P, {})
+            
+            ### DEBUG ###
+            ## print(topic_model)
+            
+            try:
+                return(topic_model.evaluate_formula(formula))
+                
+            except AssertionError: ## i.e., if formula constants are not in the topic-model constant interpretations
+                if not formula.constants().issubset(topic_model.constant_interpretations.keys()):
+                    return None
+                else:
+                    raise RuntimeError("some other error occurred.")
+        
+        else:    
+            return self.model.evaluate_formula(formula)
+
+    def interpret(self, term: Term) -> bool:
+        """Returns the object-domain referrent of a logical `Term` with respect to the present information-state.
+        """
+          
+        return self.model.evaluate_term(term)
 
 def is_utterance(_input: list) -> bool:
     """Checks whether input is an Utterance, i.e. an ordered sequence of `Phoneme` objects.
@@ -1990,6 +2100,19 @@ def parse_semantic_formula(symbolic: str, varindex: int = 0) -> object:
   
   
 def load(path: str, name: str='Unnamed') -> Language:
+    """Loads an `Language` corresponding to a semantic model defined by a JSON file.
+    
+    Expected Configuration Files:
+    
+        phonology.csv*      The system of phonemes in the language.
+        grammar.csv*        The system of syntactic-semantic update-rule correspondences in the language.
+        syntax.csv*         
+        lexicon.csv*
+        alphabet.csv
+        
+    * = Required
+        
+    """
     
     # preprocess - drop '/' from end
     path = path[:-1] if path[-1] == '/' else path
@@ -2021,6 +2144,20 @@ def load(path: str, name: str='Unnamed') -> Language:
     
 
 def load_information_state(path: str) -> InformationState:
+    """Loads an `InformationState` corresponding to a semantic model defined by a JSON file.
+    
+    Expected Format:
+    
+        | Key                           | Value                                                                 |
+        --------------------------------|-----------------------------------------------------------------------|
+        | objective_domain              | Array containing object-names                                         |
+        | constant_interpretations      | Key-value pairs corresponding to constant interpretations             |
+        | property_interpretations      | Key-value pairs corresponding to property (relation) interpretations  |
+        | function_interpretations**    | Key-value pairs corresponding to function interpretations             |
+        
+        **Note (CJW 12/18/2024): `function_interpretations` currently not working. Throws assertion errors. Need to explore this further, but not crucial to basic performance.
+        
+    """
     
     # preprocess - drop '/' from end
     path = path[:-1] if path[-1] == '/' else path
@@ -2031,19 +2168,21 @@ def load_information_state(path: str) -> InformationState:
     
     
     # check all necessary components present
-    assert 'universe' in data
+    assert 'objective_domain' in data
     assert 'constant_interpretations' in data
-    assert 'relation_interpretations' in data
-    assert 'function_interpretations' in data
+    assert 'property_interpretations' in data
+    ## assert 'function_interpretations' in data
     
     # get and preprocess `Model` parameters
-    universe = set(data['universe'])
+    objective_domain = set(data['objective_domain'])
     constant_interpretations = data['constant_interpretations']
-    relation_interpretations = {R: set([tuple(inherents) for inherents in inherent_subset]) for R, inherent_subset in data['relation_interpretations'].items()}
-    function_interpretations = {f: set([{tuple(_input): _output} for _input, _output in graph.items()]) for f, graph in data['function_interpretations'].items()}
+    property_interpretations = {R: set([tuple(inherents) for inherents in inherent_subset]) for R, inherent_subset in data['property_interpretations'].items()}
+    
+    #TODO: Fix this
+    ## function_interpretations = {f: [{eval(_input): _output} for _input, _output in graph.items()] for f, graph in data['function_interpretations'].items()}
     
     # instantiate `Model` object
-    model = Model(universe=universe, constant_interpretations=constant_interpretations, relation_interpretations=relation_interpretations, function_interpretations=function_interpretations)
+    model = Model(universe=objective_domain, constant_interpretations=constant_interpretations, relation_interpretations=property_interpretations, function_interpretations={}) ## function_interpretations)
     
     
     # instantiate and return `InformationState` object

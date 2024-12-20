@@ -24,7 +24,8 @@
 		"Tag":							"str", 
 		"Formula":						"str",
 		"IsPrimitive":					"int",
-		"SyntacticFeature":				"SyntacticFeature",
+		"HeadSyntacticFeature":			"SyntacticFeature",
+		"ConstituentSyntacticFeatures":	"tuple",
 		"SyntaxRule":					"SyntaxRule",
 		"Description":					"str", 
 		"Comments":						"str"

@@ -9,9 +9,9 @@
 	"lexicon": {
 		"_lexDID":                      "int", 
 		"Token":                        "str", 
-		"GlossString":                  "str",
+		"GlossText":			"str",
 		"GlossMorphemic":               "str",
-		"PhonemicContentXSAMPA":        "str",
+		"GlossPhonemic":		"str",
 		"SemanticContentExpression":    "str",
 		"IsWord":                       "int",
 		"SyntacticFeatureCodes":        "str",

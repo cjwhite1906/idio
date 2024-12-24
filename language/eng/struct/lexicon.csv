@@ -1,4 +1,4 @@
-﻿Token,GlossString,GlossMorphemic,PhonemicContentXSAMPA,SemanticContentExpression,IsWord,SyntacticFeatureCodes,Description,Comments
+﻿Token,GlossText,GlossMorphemic,GlossPhonemic,SemanticContentExpression,IsWord,SyntacticFeatureCodes,Description,Comments
 a,a,INDEF,@,"lambda zeta: (lambda phi: Formula('E', __var__, Formula('&', zeta(__var__), phi(__var__))))",1,Det,Indefinite article,
 man,man,man,m{n,"lambda x: Formula('_man', [Term(x)])",1,CN,,
 dog,dog,dog,dOg,"lambda x: Formula('_dog', [Term(x)])",1,CN,,

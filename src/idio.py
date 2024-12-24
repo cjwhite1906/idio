@@ -811,6 +811,7 @@ class SyntaxObject(Sign):
 SyntacticChain = List[SyntaxObject] 
 
 
+## TODO: Make phonemes a class method. Per Chomsky (1957), morphemes are thought of as an intermediate "level" between sentences and phonemes. Words should have morphemes, morphemes phonemes.
 ## TODO: Has a Semantic-Conceptual Framework category (ksingiak.py)
 ## TODO: Has a usage description in a meta-language (EN)
 ## TODO: Has an orthographical representation in the ksingiak alphabet
@@ -910,6 +911,7 @@ class Morpheme(Lexeme):
 MorphemicSequence = Tuple[Morpheme]  
 
 ## TODO: Has a pronunciation cnsisting of a Phoneme sequence derived from the Phonemes of the individual Morpheme objects
+## TODO: Make it a default that the phonemic sequence is the concatenation of the phoneme sequences of the morphemes of a Word. But may be different as specified explicitly
 ## TODO: Has an approximate translation in a meta-language (EN)
 ## TODO: Method to print as string, options to show gloss, pronunciation, and-or translation
 ## TODO: Has logical content expressible in nth-order predicate logic. Method to translate this to MQSA.
@@ -1560,7 +1562,7 @@ class Language:
             `GrammarRule` object.
             
         Ex: eng.grammar_rule('L0')
-            > <GrammarRule> F0 : G0
+            >>> <GrammarRule> F0 : G0
         
         """
         return self.struct['grammar'].set_index('Tag').loc[id, 'GrammarRule']
@@ -1572,7 +1574,7 @@ class Language:
             `SyntaxRule` object.
             
         Ex: eng.syntactic_rule('F0')
-            > <SyntaxRule> Det CN -> NP
+            >>> <SyntaxRule> Det CN -> NP
         
         """
         return self.struct['syntax'].set_index('Tag').loc[id, 'SyntaxRule']
@@ -1601,7 +1603,7 @@ class Language:
             eng = idio.load_builtin('eng')
             eng.lex('man')
             
-            >> <Word> man: /maen/ (`man`)
+            >>> <Word> man: /maen/ (`man`)
         
         """
         
@@ -1616,7 +1618,7 @@ class Language:
                 raise AssertionError(f"No valid lexeme associated with token string: \"{token}\".")
             
             ## get phonemes
-            phonemes: Utterance = [Phoneme(p) for p in list(self.struct['lexicon'].set_index('Token').loc[token, 'PhonemicContentXSAMPA'])]
+            phonemes: Utterance = [Phoneme(p) for p in list(self.struct['lexicon'].set_index('Token').loc[token, 'GlossPhonemic'])]
             
             ## get features
             tags = self.struct['lexicon'].set_index('Token').loc[token, 'SyntacticFeatureCodes'].split(', ')
@@ -1624,7 +1626,7 @@ class Language:
             
             ## get Morphemes from gloss strings
             gloss = self.struct['lexicon'].set_index('Token').loc[token, 'GlossMorphemic']
-            gloss_repr = self.struct['lexicon'].set_index('Token').loc[token, 'GlossString']
+            gloss_repr = self.struct['lexicon'].set_index('Token').loc[token, 'GlossText']
             
             ## if lexicon entry contains a formula specifying some associated expression of semantic meaning, get this logical content as a python object
             exp = self.struct['lexicon'].set_index('Token').loc[token, 'SemanticContentExpression']

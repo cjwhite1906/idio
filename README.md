@@ -1,2 +1,2 @@
 # idio
-a minimalist, materialist linguistics package
+a minimalist, materialist package for computational and theoretical linguistics.

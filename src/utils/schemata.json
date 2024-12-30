@@ -1,4 +1,45 @@
 {
+	"synlect": {
+		"_symphonDID":					"int", 
+		"Token":						"str", 
+		"IsPrimitive":					"int",
+		"IsWord":						"int",
+		"IsPrototype":					"int",
+		"GlossText":					"str", 
+		"GlossMorphemic":				"str", 
+		"SyntaxRuleFormula":			"str", 
+		"Constituents":					"tuple",
+		"Head":							"set",
+		"SyntaxRule":					"SyntaxRule",
+		"Description":					"str", 
+		"Comments":						"str"
+	},
+	
+	"idiolect": {
+		"_logonDID":					"int", 
+		"Token":                        "str", 
+		"IsPrimitive":					"int",
+		"SemanticRuleFormula":			"str",
+		"SemanticRule":					"SemanticRule",
+		"Description":                  "str", 
+		"Comments":                     "str"
+	},
+	
+	"grammar": {
+		"_grammarDID":					"int", 
+		"Token":						"str", 
+		"GrammarRule":					"GrammarRule",
+		"SyntaxRuleName":				"str",
+		"SyntaxRuleFormula":			"str",
+		"SyntaxRule":					"SyntaxRule",
+		"SemanticRuleName":				"str",
+		"SemanticRuleFormula":			"str",
+		"SemanticRule":					"SemanticRule",
+		"Description":					"str", 
+		"Comments":						"str"
+	},
+	
+	
 	"phonology": {
 		"_phonemeDID":					"int", 
 		"Phoneme":						"str", 
@@ -9,9 +50,9 @@
 	"lexicon": {
 		"_lexDID":                      "int", 
 		"Token":                        "str", 
-		"GlossText":			"str",
+		"GlossText":					"str",
 		"GlossMorphemic":               "str",
-		"GlossPhonemic":		"str",
+		"GlossPhonemic":				"str",
 		"SemanticContentExpression":    "str",
 		"IsWord":                       "int",
 		"SyntacticFeatureCodes":        "str",
@@ -29,18 +70,7 @@
 		"SyntaxRule":					"SyntaxRule",
 		"Description":					"str", 
 		"Comments":						"str"
-	},
-	
-	"grammar": {
-		"_grammarDID":					"int", 
-		"Tag":							"str", 
-		"GrammarRule":					"GrammarRule",
-		"Tag":							"str",
-		"SyntaxRule":					"SyntaxRule",
-		"SemanticRuleName":				"str",
-		"SemanticRuleExpression":		"str",
-		"SemanticRule":					"SemanticRule",
-		"Description":					"str", 
-		"Comments":						"str"
 	}
+	
+	
 }

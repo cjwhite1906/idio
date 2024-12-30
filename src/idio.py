@@ -1271,12 +1271,21 @@ class SyntaxRule(Rule):
         """
         
         a = self.constituents[0].tag
-        b = self.constituents[1].tag
-        
         if isinstance(a, set): a = '{'+', '.join(a)+'}'
-        if isinstance(b, set): b = '{'+', '.join(b)+'}'
         
-        return(f"<SyntaxRule> {{{a}}}{_sign[self.operation]}{{{b}}} {chr(int('2192', 16))} {self.head.tag}")
+        
+        if len(self.constituents) > 1:
+            b = self.constituents[1].tag
+            if isinstance(b, set): b = '{'+', '.join(b)+'}'
+            return(f"<SyntaxRule> {{{a}}}{_sign[self.operation]}{{{b}}} {chr(int('2192', 16))} {self.head.tag}")
+        
+        else:
+            return(f"<SyntaxRule> {{{a[0]}}} {chr(int('2192', 16))} {self.head.tag}")
+        
+        
+        
+        
+        
 
 
     # F := ^alpha ^beta . MERGE(alpha, beta)
@@ -1388,8 +1397,12 @@ class Language:
     """Models the apparatus by which a language is materialized, wherein a set of conventions are adopted concerning the function of a finite set of syntactic rules and semantic rules, together associating the operations involving some particular set of signs with the logical characterization of updates on information-states within a dynamic update-semantic system.
 
     Attributes:
-        struct (`dict`): The key-value structure containing all of the linguistic-analytic data that define a language. These are understood to contain, at a minimum, the following entries:
+        struct (`dict`): The philosophically basic constructs that define a language. Contains the following entries:
+            sylect:         The set of the syntactic rules and primitives constituting the material character of the language.
+            idiolect:       The set of the semantic rules and primitives constituting the mental character of the language.
             grammar:        The pairing of syntactic rules and semantic rules constituting the use of the language.
+            
+        data (`dict`): The technically/analytically superspective constructs that characterize a language. Contains, by default, the following entries:
             lexicon:        The lexical inventory setting up the words and morphemes used in the language.
             phonology:      The system of all sounds used in the language.
             syntax:         The system of syntactic rules of the language.
@@ -1428,93 +1441,151 @@ class Language:
         # name of the language
         self.name = name
         
-        # Dict to contain Struct datasets
+        
+        # # PRIMARY STRUCTS
         self.struct = struct
         
-
-        # # Phonology
-        ## post-process
-        self.struct['phonology'] = self.struct['phonology'][list(schema['phonology'].keys())]
+        # Function to look up syntactic class descriptors
+        def create_syntactic_feature(s):
+            return SyntacticFeature(s, descriptor=self.struct['synlect'].set_index('Token').loc[s, 'Description'])
         
-        # # Alphabet
-        # self.alphabet = Alphabet(data=features['Alphabet']) if 'Alphabet' in features.keys() else None
-        
-        
-        
-        
-        
-        # Syntax (F := ^a ^b . MERGE(a,b))
-        ## first, explicitly create the ConstituentSyntacticFeatures column as having dtype of 'object'
-        self.struct['syntax']['ConstituentSyntacticFeatures'] = None
-        
-        ## add SyntaxRule, SyntacticFeature columns
-        for key, row in self.struct['syntax'].iterrows():
-            if not row['IsPrimitive']: # (for `SyntaxRule` entries)
+        # Synlect and Idiolect
+            
+        ## add `Constituents`, `Head`, `SyntaxRule` columns
+        self.struct['synlect']['Constituents'] = None
+        for key, row in self.struct['synlect']\
+            .query('IsPrimitive == 0')\
+            .iterrows(): 
                 
-                ## parse formula for constituent and head syntactic features
-                constituent_str, head_str = row['Formula'].split(' -> ')
+            ## parse formula for constituent and head syntactic features
+            if not pd.isna(row['SyntaxRuleFormula']):
+                antecedent, consequent = row['SyntaxRuleFormula'].split(' -> ')
+            
+            if re.search(r'^\[.*\]$', antecedent):
+                s = antecedent[1:-1]
+                constituents = tuple([Phoneme(c) for c in s])
+                syntactic_operation = 'concat'
+            
+            elif not pd.isna(row['SyntaxRuleFormula']):
                 
-                if re.search(re.escape(_sign['agg']), constituent_str):
-                    a, b = constituent_str.split(_sign['agg'])
-                    syntactic_operation = 'agg'
+                c = consequent
+                
+                if re.search(r'^\w+$', antecedent):
+                    a = tuple([antecedent])
+                    syntactic_operation = None   
+                    
+                    syntactic_feature_a = create_syntactic_feature(a)
+                    syntactic_feature_c = create_syntactic_feature(c)
 
-                elif re.search(r'(?<!,)\s', constituent_str):
-                    a, b = re.split(r'(?<![,+>])\s', constituent_str)
-                    syntactic_operation = 'iso'
+                    ## `Constituents`, `Head`
+                    constituents = tuple([syntactic_feature_a])
+                    head = syntactic_feature_c
+                    
+                elif re.search(r'(' + re.escape(_sign['agg']) + '|' + '(?<!,)\s' + ')', antecedent):
+
+                    
+                    if re.search(re.escape(_sign['agg']), antecedent):
+                        a, b = antecedent.split(_sign['agg'])
+                        syntactic_operation = 'agg'
+
+                    elif re.search(r'(?<!,)\s', antecedent):
+                        a, b = re.split(r'(?<![,+>])\s', antecedent)
+                        syntactic_operation = 'iso'
+                        
+                    else:
+                        raise ValueError(f"Invalid formula: {row['SyntaxRuleFormula']}!")
+                        
+                    ## constituent feature designators can be sets or sequences, these are inclusive of the features that can stand in their place
+                    if re.search(r'\{.*\}', a): 
+                        a = set(a[1:-1].split(', '))
+                    if re.search(r'\{.*\}', b): 
+                        b = set(b[1:-1].split(', '))
+            
+
+                    syntactic_feature_a = create_syntactic_feature(a)
+                    syntactic_feature_b = create_syntactic_feature(b)
+                    syntactic_feature_c = create_syntactic_feature(c)
+                    
+                    ## `Constituents`, `Head`
+                    constituents = (syntactic_feature_a, syntactic_feature_b)
+                    head = syntactic_feature_c
+                    
                 else:
-                    raise ValueError(f"Invalid SyntaxRule formula: {row['Formula']}!")
-                
-                ## constituent feature designators can be sets, these are inclusive of the features that can stand in their place
-                if re.search(r'\{.*\}', a): 
-                    a = set(a[1:-1].split(', '))
-                if re.search(r'\{.*\}', b): 
-                    b = set(b[1:-1].split(', '))
-                
-                c = (head_str)
-                
-                def lookup_syntactic_feature(s):
-                    return SyntacticFeature(s, self.struct['syntax'].set_index('Tag').loc[s, 'Description'])
-                
-                syntactic_feature_a = lookup_syntactic_feature(a)
-                syntactic_feature_b = lookup_syntactic_feature(b)
-                syntactic_feature_c = lookup_syntactic_feature(c)
-          
-                constituents = (syntactic_feature_a, syntactic_feature_b)
-                head = syntactic_feature_c
-                self.struct['syntax'].loc[key, 'HeadSyntacticFeature'] = head
-                self.struct['syntax'].at[key, 'ConstituentSyntacticFeatures'] = constituents ## Note: The .at accessor avoids some internal checks that .loc performs, which avoids associated issues with tuple unpacking
+                    raise ValueError(f"Invalid formula: {row['SyntaxRuleFormula']}!")
+                    
+                    
+                self.struct['synlect'].loc[key, 'Head'] = head
+                self.struct['synlect'].at[key, 'Constituents'] = constituents ## Note: The .at accessor avoids some internal checks that .loc performs, which avoids associated issues with tuple unpacking
 
-        
-                self.struct['syntax'].loc[key, 'SyntaxRule'] = SyntaxRule(tag=row['Tag'], 
-                    formula=row['Formula'], 
+                ## `SyntaxRule`
+                self.struct['synlect'].loc[key, 'SyntaxRule'] = SyntaxRule(tag=row['Token'], 
+                    formula=row['SyntaxRuleFormula'], 
                     constituents=constituents,
                     head=head,
                     operation=syntactic_operation
                 )
                 
-            else: # (for `SyntacticFeature` entries)
-                self.struct['syntax'].loc[key, 'HeadSyntacticFeature'] = SyntacticFeature(row['Tag'], row['Description'])
-                
-        ## post-process
-        self.struct['syntax'] = self.struct['syntax'][list(schema['syntax'].keys())]
+            elif row['IsPrototype']:
+                pass ## Syntactic Class
+            
+            else:
+                raise ValueError(f"Invalid setup: non-primitive symphon specified without designation as Prototype {row['Token']}")
         
+        ## add `SemanticRule` column
+        for key, row in self.struct['idiolect'].iterrows():
+            self.struct['idiolect'].loc[key, 'SemanticRule'] = SemanticRule(row['Token'], row['SemanticRuleFormula'])
         
-        # Lexicon
-        ## post-process
-        self.struct['lexicon'] = self.struct['lexicon'][list(schema['lexicon'].keys())]
+        ## post-process        
+        for construct in ('synlect', 'idiolect'):
+            self.struct[construct] = self.struct[construct][list(schema[construct].keys())]
+
         
+        # GrammarRule
         
-        # Update-Semantic Program Rules (L : FF |-> GG)
-        ## add SemanticRule column
+        ## add `GrammarRule` column
         for key, row in self.struct['grammar'].iterrows():
-            self.struct['grammar']['SemanticRule'] = SemanticRule(row['SemanticRuleName'], row['SemanticRuleExpression'])
-        ## add SyntaxRule column
-        self.struct['grammar'] = self.struct['grammar'].merge(self.struct['syntax'][['Tag','SyntaxRule']].rename(columns={'Tag':'SyntaxRuleName'}), how='left', on='SyntaxRuleName')
-        ## add GrammarRule column
-        for key, row in self.struct['grammar'].iterrows():
-            self.struct['grammar'].loc[key, 'GrammarRule'] = GrammarRule(row['Tag'], F=row['SyntaxRule'], G=row['SemanticRule'])
+            self.struct['grammar'].loc[key, 'GrammarRule'] = GrammarRule(row['Token'], F=row['SyntaxRuleName'], G=row['SemanticRuleName'])
+            
+        ## join syntactic, semantic rule data
+        self.struct['grammar'] = self.struct['grammar']\
+            .merge(self.struct['synlect'][['Token','SyntaxRuleFormula','SyntaxRule']], how='left', left_on='SyntaxRuleName', right_on='Token')\
+            .merge(self.struct['idiolect'][['Token','SemanticRuleFormula','SemanticRule']], how='left', left_on='SemanticRuleName', right_on='Token')
+        
         ## post-process
         self.struct['grammar'] = self.struct['grammar'][list(schema['grammar'].keys())]
+        
+        
+        
+
+        
+        
+        # # SUPERSTRUCTURAL DATA
+        self.data = dict()
+        
+        # Phonology
+        self.data['phonology'] = self.struct['synlect']\
+            .query("IsPrimitive == 1")\
+            .drop(['IsPrimitive', 'IsWord', 'IsPrototype', 'GlossText', 'GlossMorphemic', 'SyntaxRuleFormula', 'Constituents', 'Head', 'SyntaxRule'], axis=1)
+        
+        # Alphabet
+        # self.alphabet = Alphabet(data=features['Alphabet']) if 'Alphabet' in features.keys() else None
+           
+        # Lexicon
+        self.data['lexicon'] = self.struct['synlect']\
+            .query("IsWord == 1")\
+            .drop(['IsPrimitive', 'IsWord', 'IsPrototype', 'Constituents', 'Head', 'SyntaxRule'], axis=1)
+        
+        # Morphology       
+        self.data['morphology'] = self.struct['synlect']\
+            .query("IsPrototype == 1")\
+            .drop(['IsPrimitive', 'IsWord', 'IsPrototype'], axis=1)
+        
+        # Syntax       
+        self.data['syntax'] = self.struct['synlect']\
+            .query("IsPrimitive == 0 & IsPrototype == 0 & IsPrototype == 0")\
+            .drop([ 'IsPrimitive', 'IsWord', 'IsPrototype', 'GlossText', 'GlossMorphemic', 'Description', 'Comments'], axis=1)
+        
+        
         
         
         # Formatting string for html output
@@ -1553,7 +1624,12 @@ class Language:
             Dataframe containing the various elements.
             
         """
-        return self.struct[item]
+        if item in self.struct.keys():
+            return self.struct[item]
+        elif item in self.data.keys():
+            return self.data[item]
+        else:
+            raise ValueError(item + " is not a recognized linguistic analysis!")
     
     def grammar_rule(self, id: str) -> GrammarRule:
         """Grabs a rule from the 'grammar' struct based on its lookup name, i.e. L0, L1, etc.
@@ -2268,23 +2344,20 @@ def load(path: str, name: str='Unnamed') -> Language:
     # print(dir)
     
     # check all necessary components present
-    assert 'phonology.csv' in dir
+    assert 'synlect.csv' in dir
+    assert 'idiolect.csv' in dir
     assert 'grammar.csv' in dir
-    assert 'syntax.csv' in dir
-    assert 'lexicon.csv' in dir
     
     # load datasets
-    phonology = pd.read_csv(f'{path}/struct/phonology.csv').reset_index(names='_phonemeDID')
+    synlect = pd.read_csv(f'{path}/struct/synlect.csv').reset_index(names='_symphonDID')
+    idiolect = pd.read_csv(f'{path}/struct/idiolect.csv').reset_index(names='_logonDID')
     grammar = pd.read_csv(f'{path}/struct/grammar.csv').reset_index(names='_grammarDID')
-    syntax = pd.read_csv(f'{path}/struct/syntax.csv').reset_index(names='_syntaxDID')
-    lexicon = pd.read_csv(f'{path}/struct/lexicon.csv').reset_index(names='_lexDID')
-    
+   
     # instantiate and return `Language` object
     return Language({
-        'phonology':    phonology,
-        'grammar':      grammar,
-        'syntax':       syntax,
-        'lexicon':      lexicon
+        'synlect':      synlect,
+        'idiolect':     idiolect,
+        'grammar':      grammar
     }, name=name)
     
 
@@ -2341,9 +2414,9 @@ def load_builtin(item: str) -> object:
     
     
     objects = {
-        "eng": {
+        "demo": {
             "type": "Language",
-            "args": {"name": "English"}
+            "args": {"name": "English (Demo)"}
         },
         "socrates": {
             "type": "InformationState",

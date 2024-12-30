@@ -1,0 +1,7 @@
+﻿Token,IsPrimitive,SyntaxRuleName,SemanticRuleName,Description,Comments
+L0,0,F0,G_Q,Quantifier modification of common noun,
+a,1,a,G_INDEF,,
+man,1,man,G_man,,
+dog,1,dog,G_dog,,
+Cameron,1,Cameron,G_Cam,,
+'s,1,Poss,G_Poss,,

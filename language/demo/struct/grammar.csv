@@ -1,4 +1,4 @@
-﻿Token,IsPrimitive,SyntaxRuleName,SemanticRuleName,Description,Comments
+﻿Marker,IsPrimitive,SyntaxRuleName,SemanticRuleName,Description,Comments
 L0,0,F0,G_Q,Quantifier modification of common noun,
 a,1,a,G_INDEF,,
 man,1,man,G_man,,

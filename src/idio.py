@@ -49,6 +49,7 @@ import random
 # Create `phonetic_manipulation` objects
 __phon__ = phonetic_manipulation('X-SAMPA')
 
+
 # Syntactic Operation Basic Types and Signs
 _sign = {'iso': ' ', 'agg': ' + '} ## TODO: , add {'S1': ' > '} to ksingiak extension
 
@@ -59,6 +60,9 @@ _NULL_ = chr(int('2205', 16))
 def random_string(length=6):
     alphabet = string.ascii_letters + string.digits
     return ''.join(secrets.choice(alphabet) for _ in range(length))
+    
+    
+
 
 
 
@@ -104,8 +108,47 @@ class Sign:
         
         return(f'<Sign> ({self._qualisign}, #{self._id})') 
         
+
+
+class Utterance:
+    """A single instance or occurrence of some verbal sign.
+
+    Attributes:
+        _id (`str`):            Unique identifier for the utterance.
+        sign (`Sign`):          The sign communicated.
+        
+    Methods:
+        (None)
+    
+    """
+    
+    def __init__(self, sign: Sign):
+        """Initializes an `Utterance` object.
+        """
+        self._id = random_string() 
+
+        if sign._qualisign == 'VERBAL':
+            self.sign = sign
+        else:
+            raise TypeError("Accident sign must be of type 'VERBAL'")
+        
+    @memoized_parameterless_method
+    def __repr__(self) -> str:
+        """Computes the string representation of the sign.
+
+        Returns:
+            The standard string representation of the sign.
+        """
+        
+        return(f'<Utterance> #{self._id} ({self.sign})') 
         
 
+
+
+
+# # # ===== ORTHOGRAPHY ===== # # #
+
+   
 class Letter(Sign):
     """A symbol representing one or more specific sounds (phonemes) in a language.
 
@@ -191,143 +234,10 @@ class Letter(Sign):
         
 OrthographicSequence = Tuple[Letter]  
 
-
-
-# # # ===== PHONOLOGY ===== # # #
-
-class Phoneme:
-    """The vocal conveyor of a single unit of qualitative-semantic meaning, affording the speakers of a language a 
-    certain use-value in context.
-
-    Attributes:
-        xsampa (`str`):     Extended Speech Assessment Methods Phonetic Alphabet (X-SAMPA) representation of the phoneme.
-    
-    Methods:
-        to_IPA():           Returns the IPA symbol for a phoneme as a string.
-        is_consonant():     Checks if the phoneme is a consonant.
-        is_vowel():         Checks if the phoneme is a vowel.
-
-    """
-    
-    def __init__(self, xsampa: str):
-        """Initializes a `Phoneme` object.
-
-        Parameters:
-            xsampa: XSAMPA representation of the phoneme.
-        """
-        self.xsampa = xsampa
-        
-        
-    @memoized_parameterless_method
-    def __repr__(self) -> str:
-        """Computes the string representation of the phoneme.
-
-        Returns:
-            The standard string representation of the phoneme.
-        """
-        
-        return(f'<Phoneme> /{self.to_IPA()}/')
-    
-    def to_IPA(self) -> str:
-        """Function to return the IPA symbol for a phoneme as a string.
-
-        Returns:
-            A string representing the IPA symbol for a phoneme.
-        """
-        if self.xsampa == '_j':
-            ipa = __phon__.to_IPA('z' + self.xsampa)[-1] # workaround to get only the '_j' superscript. phonetic_manipulation package seems to have an issue with this. The letter z is not used in ksingiak.
-
-        else:
-            ipa = __phon__.to_IPA(self.xsampa)
-    
-        return(ipa)
-        
-    def is_consonant(self) -> bool:
-        """Checks if the phoneme is a consonant.
-
-        Returns:
-            ``True`` if the given string is a consonant, ``False`` otherwise.
-        """   
-        return(self.to_IPA() in __phon__.consonants)
-        
-    def is_vowel(self) -> bool:
-        """Checks if the phoneme is a vowel.
-
-        Returns:
-            ``True`` if the given string is a vowel, ``False`` otherwise.
-        """   
-        return(self.to_IPA() in __phon__.vowels)
-        
-Utterance = List[Phoneme]    
-
-
-
-
-
-class Phonology:
-    """The system derived fom the standardized set of letters or symbols used to write a language.
-
-    Attributes:
-        _data_ (`pd.DataFrame`):            The phonological inventory datastructure.
-        phonemes (`dict[str: Phoneme]`):    The set containing all `Phoneme` objects used in the language.
-    
-    Methods:
-        get():                              Return the member of the phonemic inventory associated with a given X-SAMPA code.
-        show():                             Display the tabular representation of the phonemic inventory.
-        sound():                            Produce an `Utterance` from a `Letter`
-        
-    """
-    
-    def __init__(self, data: pd.DataFrame):
-        """Initializes a `Phonology` object from a phonemic inventory dataset.
-
-        Parameters:
-            data: the dataset of all phonemes used in the language.
-        """
-        self._data_ = data
-        
-        # Create the inventory of `Phoneme` objects, each being accessible by its X-SAMPA code
-        self.phonemes: PhonemicInventory = {}
-        for key, row in self._data_.iterrows():
-            _id, _xsampa, _descr = row.values
-            p = Phoneme(_id, _xsampa, _descr)
-            self.phonemes[_xsampa] = p
-        
-    @memoized_parameterless_method
-    def __repr__(self) -> str:
-        """Gives string representation of the phonemic inventory.
-
-        Returns:
-            The standard string representation of the phonemic inventory.
-        """
-        
-        return(f"<Phonology object containing {len(self.phonemes)} Phoneme objects>")
-        
-    def get(self, code: str):
-        """Return the member of the phonemic inventory associated with a given X-SAMPA code.
-        
-        Returns:
-            The `Phoneme` object associated with a given X-SAMPA code passed as a string.
-        """
-        
-        try:
-            return(self.phonemes.get(code))
-        except:
-            raise KeyError("Value passed does not correspond to a phoneme recognized in this language.")
-    
-    #TODO: Make this prettier, include IPA representations, maybe separate vowels/consonants, include descriptions.
-    def show(self):
-        """Display the tabular representation of the phonemic inventory.
-        """
-        
-        display(self._data_)
-       
-    
-        
-       
- 
 SymbolicInventory = Dict[str, Sign]        
 
+
+# TODO: Abugida, Abjad, etc.
 class Alphabet:
     """The working inventory of sounds pronounceable by speakers of a language.
 
@@ -451,287 +361,9 @@ class Alphabet:
 
 
 
-# [DEPRECATED / Move to ksingiak.py]
-        
-# class Morphology:
-    # """The system derived from the working inventory of morphemes considered as permissible components of words by speakers of a language. By default, assumes we are building a model of the ksingiak morphological system, which aligns with the ksingiak Semantic-Conceptual Framework.
-
-    # Attributes:
-        # _data_ (`pd.DataFrame`):                The phonological inventory datastructure.
-        # morphemes (`dict[str: Phoneme]`):       The set containing all `Phoneme` objects used in the language.
-        
-        # # TODO: DROP
-        # morphosemantics (`pd.DataFrame`):       Data structurecontaining the logic-functional content of all individual morphemes.
-    
-    # Methods:
-        # get():              Return the member of the phonemic inventory associated with a given gloss string.
-        # show():             Display the tabular representation of the morphological inventory.
-        
-    # """
-    
-    # def __init__(self):
-        # """Initializes a `Morphology` from a group of morphological datasets. 
-
-        # Parameters:
-            # data: the datasets containing the data related to all morphemes used in the language. Since we are by default creating a model for the ksingiak language, the constructor is expecting `data` to contain the following keys:
-                # i.      'OntologicalPrimitive'
-                # i.i.        'DevelopmentalCognitiveDomain'
-                # ii.     'DialecticPrimitive'
-                # iii.    'FunctionalTag'
-                # iv.     'MorphoSemanticFunction'
-        # """
-        
-        # # Initialize `_data_` as an empty dataframe. The final form of this datastructure will be built from `df_01` (Ontological Primitives), `df_02` (Dialectic Primitives), and `df_03` (Functional Tags) datasets.
-        # self._data_ = pd.DataFrame()
-        
-        
-        
-        # # Core schema containing features and datatypes of records common to all Morpheme objects
-        # self._BASE_SCHEMA_ = {
-            # '_morphemeDID':         'int', # Unique identifier for the `Morpheme` object
-            # '_morphemeClassDID':    'int', # Unique identifier for the Semantic-Conceptual Framework class corresponding to the morpheme
-            # 'MorphemeClass':        'str', # Name of the Semantic-Conceptual Framework class corresponding to the morpheme
-            # 'Gloss':                'str', # Gloss string indicating grammatical function of the morpheme
-            # 'MorphemeContentInput': 'str', # Object-Language representation of the morpheme
-            # 'UsageDescription':     'str', # Meta-Language description of the morpheme's function in language-use
-            # 'MorphemeObject':       'Morpheme' # `Morpheme` object created for the morphological inventory
-        # }
-        
-        # # Create the inventory of `Morpheme` objects, each being accessible by its gloss
-        # self.morphemes: MorphologicalInventory = {}
-        
-        
-        
-
-    # @memoized_parameterless_method
-    # def __repr__(self) -> str:
-        # """Gives string representation of the morphological inventory.
-
-        # Returns:
-            # The standard string representation of the morphological inventory.
-        # """
-        
-        # return(f"<Morphology object containing {len(self.morphemes)} Morpheme objects>")
-        
-    # def get(self, code: str):
-        # """Return the member of the phonemic inventory associated with a given gloss string.
-        
-        # Returns:
-            # The `Morpheme` object associated with a given gloss passed as a string.
-        # """
-        
-        # # Special case for lookup value of null-suffix
-        # code = _NULL_ if code == '0' else code
-            
-        # try:
-            # return(self.morphemes.get(code))
-        # except:
-            # raise KeyError("Value passed does not correspond to a morpheme used in this language.")
-    
-    # #TODO: Make this prettier, include IPA representations, maybe separate charts for ontological primitives, dialectic primitives, and functional tags.
-    # def show(self):
-        # """Display the tabular representation of the morphological inventory.
-        # """
-        # display(self._data_)
-        
-        
-    
-    # #TODO: Expand and make recursive to accept `Sentence` objects?
-    # def analyze(self, _input) -> MorphemicSequence:
-        # """The understood morphological sequence of a word.
-        
-        # Returns:
-            # The sunderstood morphological sequence of a word as a morhological construct consisting of a sequence of exactly 1 `Morpheme` object.
-            
-        # """
-        # if isinstance(_input, Word):
-            # output : MorphemicSequence = [self.get(g) for g in _input.gloss.split('-')] 
-            
-            # return(output)
-            
-        # else:
-            # raise TypeError("Unsupported type") 
-        
-      
-# ## TODO: Function to look up a word based on a string.
-# ## TODO: Function to guess a word based on an approximate meta-language (EN) string.
-# ## TODO: Function to show a 3D approximation of the concept-spatial representation of all words.
-# ## TODO: Text-to-speech module using IPA input
-
-# ## TODO: Build out logic to recognize variations in functional tags on null-suffix-form lexemes as derivations of these lexemes. Maybe as DerivationalFormLexeme is-a Lexeme ? Maybe give RootFormLexeme as well.
-# class Lexeme():
-    # """The standard unit of lexical meaning in a language. The base form producing a set of variant word-forms via the application of various morphological inflections.
-
-    # Attributes:
-        # _id (`int`):                            Unique identifier for the lexeme.
-        # exp (`str`):                            Standard logical expression to be interpreted by an `Idiolect`.
-        # gloss (`str`):                          Gloss string describing the morphological sequence of the lexeme.
-        # description (`str`):                    Verbal usage description of the lexeme.
-        # morphemes(`MorphemicSequence`):    Sequence of morphemes constituting the lexeme.
-        # features(`tuple`):                      Syntactic features of the lexeme.
-        # formula(Tuple[`Abstract`]):            Lexico-semantic function associated with the lexeme.
-        
-    # Methods:
-        # (None)
-    
-    # """
-    
-    # def __init__(self, id: int, gloss: str, features: str, formula: str, descr: str):
-        # """Initializes a `Lexeme` object.
-
-        # Parameters:
-            # id, gloss, exp, descr: Read in directly from lexicon dataset.
-            # morpho: the morphological system used to define lexemes in terms of morphemes.
-        # """
-        # self._id = id
-        # self.features = tuple(features.split(', ')) if isinstance(features, str) else tuple()
-        # if logic.is_abstract(formula):
-            # self.exp = logic.Abstract(formula)
-        # else:
-            # self.exp = logic.Expression(formula)
-        # self.gloss = gloss.replace('0', _NULL_)
-        # self.description = descr
-
-        # self.morphemes = []
-        
-         
-
-        # if isinstance(exp, str):
-            # self.function = tuple([logic.Abstract(x) for x in exp.split('; ')])
-        
-        
-    # @memoized_parameterless_method
-    # def __repr__(self) -> str:
-        # """Computes the string representation of the lexeme.
-
-        # Returns:
-            # The standard string representation of the lexeme.
-        # """
-        
-        # return(f'<Lexeme> `{self.gloss}` ({self.description})')    
-
-# LexicalInventory = Dict[str, Lexeme]
-
-# class Lexicon:
-    # """The working inventory of words considered as understood by speakers of a language.
-
-    # Attributes:
-        # _data_ (`pd.DataFrame`):        The lexical inventory datastructure
-        # lexemes (`LexicalInventory`):   The set containing all `Lexeme` objects used in the language.
-    
-    # Methods:
-        # get():              Return the member of the lexical inventory associated with a given gloss string.
-        
-    # """
-    
-    # def __init__(self, parent, data: pd.DataFrame):
-        # """Initializes a `Lexicon` from a lexical dataset.
-
-        # Parameters:
-            # data: the dataset of all basic lexemes used in the language to produce words and sentences.
-        # """
-        
-        # self.parent = parent
-        
-        # # Keep only entries with 'IsActive' feature set to 1
-        # self._data_ = data[data.IsActive==1]
-        # self._data_.drop('IsActive', axis=1, inplace=True)
-        
-        # # Create the inventory of `Lexeme` objects, each being accessible by its gloss
-        # self.lexemes: LexicalInventory = {}
-        # for key, row in  self._data_.iterrows():
-            # _id, _gloss, _features, _exp, _descr = row.values
-            # _gloss = _gloss.replace('0',_NULL_)
-            # l = Lexeme(_id, _gloss, _features, _exp, _descr)
-            # self.lexemes[_gloss] = l
-            # self._data_.loc[key, 'Content'] = parent.alphabet.spell(l)
-            # self._data_.loc[key, 'LexemeObject'] = l
-            # self._data_.loc[key, 'Gloss'] = _gloss
-            
-            
-        
-    
-    # @memoized_parameterless_method
-    # def __repr__(self) -> str:
-        # """Gives string representation of the lexicon.
-
-        # Returns:
-            # The standard string representation of the lexicon.
-        # """
-        
-        # return(f"<Lexicon object containing {len(self.lexemes)} Lexeme objects>")   
-        
-    # def get(self, code: str) -> Lexeme:
-        # """Return the member of the lexical inventory associated with a given gloss string.
-        
-        # Returns:
-            # The `Lexeme` object associated with a given gloss passed as a string.
-        # """
-        # code = code.replace('0',_NULL_)
-
-        # try:
-            # return(self.lexemes.get(code))
-        # except:
-            # raise KeyError("Value passed does not correspond to a lexeme understood in this language.")         
-        
-        
-
-# ##TODO: Write interpret() method to cycle through semantic rules until either a list of Word objects is obtained, or the current cycle's output is equal to the previous
-# class Idiolect:
-    # """The inherently subjective component of language which is totally determined by individual mental states, and reflects the way an individual interprets sounds and symbols of a language and constructs meaningful expressions based on their personal experiences, knowledge, and cognitive processes.
-
-    # Attributes:
-        # _data_ (`pd.DataFrame`):        The lexical inventory datastructure
-        # rules (`RuleSet`):              The ordered set containing all semantic rules used in the language.
-    
-    # Methods:
-        # get():                          Return a semantic rule based on the semantic operation string
-    # """
-    
-    # def __init__(self, parent, data: pd.DataFrame):
-        # """Initializes an `Idiolect` from a semantic rule dataset.
-
-        # Parameters:
-            # _data_: the dataset of all basic lexemes used in the language to produce words and sentences.
-        # """
-        # self.parent = parent
-        # self._data_ = data
-               
-        # # Create the ordered set of `SemanticRule` objects
-        # self.rules = {} 
-        # for key, row in  self._data_.iterrows():
-            # _id, _operation = row.values
-            # F = SemanticRule(_id, _operation)
-            # self._data_.loc[key, 'SemanticRuleObject'] = F
-            # self.rules[_operation] = F
-            
-        
-    # @memoized_parameterless_method
-    # def __repr__(self) -> str:
-        # """Gives string representation of the idiolect.
-
-        # Returns:
-            # The standard string representation of the idiolect.
-        # """
-        
-        # return(f"<Idiolect object knowing {len(self.rules)} SemanticRule objects>")   
-     
-    # def get(self, code: str):
-        # """Return the semantic rule associated with a given formula.
-        
-        # Returns:
-            # The `SemanticRule` object associated with a given formula passed as a string.
-        # """
-        
-        # try:
-            # return(self.rules.get(code))
-        # except:
-            # raise KeyError("Value passed does not correspond to a semantic rule recognized in this language.")
-            
 
 
-
-# # # ===== SYNTAX ===== # # #
+# # # ===== SYNTACTIC OBJECTS ===== # # #
 
 class SyntacticFeature():
     """A distinguishing feature of a syntactic object, corresponding to its role as a constituent in a syntactic tree structure.
@@ -741,13 +373,13 @@ class SyntacticFeature():
         descriptor:     Full description of the usage
     """   
     
-    def __init__(self, tag: str, descriptor: str=None):
+    def __init__(self, marker: str, descriptor: str=None):
         """Initializes a `SyntacticFeature` object.
 
         Parameters: (same as class attributes)
         """
         
-        self.tag = tag
+        self.marker = marker
         self.descriptor = descriptor
     
     @memoized_parameterless_method
@@ -758,45 +390,56 @@ class SyntacticFeature():
             The standard string representation of the syntactic feature.
         """
         
-        return(f'<SyntacticFeature> {self.tag}: {self.descriptor}') 
+        return(f'<SyntacticFeature> {self.marker}: {self.descriptor}') 
 
     def __eq__(self, other):
         if isinstance(other, SyntacticFeature):
-            return (self.tag == other.tag and self.descriptor == other.descriptor)
+            return (self.marker == other.marker and self.descriptor == other.descriptor)
         return False
         
     def __hash__(self):
-        return hash(self.tag)
+        return hash(self.marker)
+        
 
 SyntacticFeatureSet = Set[SyntacticFeature] 
 
-class SyntaxObject(Sign):
-    """A sign which is understood to play a role in some syntactic schema. This includes `Morpheme`, `Lexeme`, `Word`, and `Sentence` objects. This framework, which considers the constituents of words as taking part in the same mechanism as the constituents of sentences, tends away from the lexicalist hypothesis of Chomsky (1970). 
+# TODO: .rules() -> gets all rules after setup complete
+class SyntaxObject:
+    """An idealized object which is understood to play a role in some syntactic schema. This includes `Phoneme`, `Lexeme`, (`Morpheme`, `Word`), `PhraseStructure`, and `Sentence` objects. Defined by a triple of objects:
+    
+        < S, K, F >
+    
+    S = The sign which represents it
+    K = The set of features
+    F = The set of syntactic rules governing its utilization
+    
+    This framework, which considers the constituents of words as taking part in the same mechanism as the constituents of sentences, tends away from the lexicalist hypothesis of Chomsky (1970). 
 
     Attributes:
-        _id (`int`):                                                Unique identifier for the syntactic object.
-        constituents (`SyntacticChain`, `SyntaxObject` or None):    The content of the syntactic object when it serves as a 
-                                                                    container for constituent syntactic objects, i.e. what is either supplied by the speaker or understood by a listener as a means of communication
-        features (`tuple`):                                         Syntactic features pertaining to the object.
-        
+        marker (`int`):                         Unique symbolic identifier for the syntactic object.
+        language (`Language`):                  The language-conditions under which the object is intuited.
+        sign (`Sign`):                          The physical sign representing the object.
+        features (`SyntacticFeatureSet`):       Syntactic features pertaining to the object.
+            
     Methods:
-        (None)
+        rules():                                Syntactic rules governing the utilization of the object.
+
     
     """
     
-    def __init__(self, constituents: object=None, features: SyntacticFeatureSet=set()):
-        """Initializes a `SyntaxObject`.
+    def __init__(self, marker: str, language):
+        """Initializes a `SyntaxObject`. Takes an instance of `Language` as a dependency.
 
         Parameters:
-            syntactic_class: Syntactic Class to which the object belongs
+            marker: String symbolic marker for the syntactic object.
+            lang:   Language-conditions in which the object is understood.
         """
-        super().__init__()
-        self._id = random_string()
-        self.constituents = constituents
-        self.features = features
-            
+        self.marker = marker
+        self.language = language
         
-            
+        # Phonemes, Lexemes, PhraseStructure, Sentence -> use class initializers 
+        self.sign, self.features = None, None
+        
         
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -806,10 +449,106 @@ class SyntaxObject(Sign):
             The standard string representation of the lexeme.
         """
         
-        return(f'<SyntaxObject> s = ({", ".join([c.token for c in self.constituents])}), K = {{{"".join([f.tag for f in self.features])}}}  (#{self._id})')  
+        return(f'<SyntaxObject> {self.marker}')  
 
 SyntacticChain = List[SyntaxObject] 
 
+
+
+
+# # # ===== PHONOLOGY ===== # # #
+
+class Phoneme(SyntaxObject):
+    """The vocal conveyor of a single unit of qualitative-semantic meaning, affording the speakers of a language a 
+    certain use-value in context.
+
+    Attributes:
+    
+        **See `SyntaxObject`.
+        
+        xsampa (`str`):     Extended Speech Assessment Methods Phonetic Alphabet (X-SAMPA) representation of the phoneme.
+    
+    Methods:
+        to_IPA():           Returns the IPA symbol for a phoneme as a string.
+        is_consonant():     Checks if the phoneme is a consonant.
+        is_vowel():         Checks if the phoneme is a vowel.
+
+    """
+    
+    def __init__(self, xsampa: str, language):
+        """Initializes a `Phoneme` object.
+
+        Parameters:
+            xsampa: XSAMPA representation of the phoneme.
+        """
+        super().__init__(xsampa, language)
+        self.xsampa = xsampa
+        
+        syn = self.language.struct['synthelect']
+        symphon = syn.set_index('Marker').loc['['+xsampa+']']
+        rule_conditions = 'IsPrimitive == 0 & IsWord == 0 & IsPrototype == 0'
+
+        ## drop brackets (if needed)
+        if re.search(r'^\[.*\]$', xsampa):
+            xsampa = xsampa[1:-1]
+            
+        self.sign = __phon__.to_IPA(xsampa)
+        self.features = {self.sign}
+        
+        
+        
+    @memoized_parameterless_method
+    def __repr__(self) -> str:
+        """Computes the string representation of the phoneme.
+
+        Returns:
+            The standard string representation of the phoneme.
+        """
+        
+        return(f'<Phoneme> /{self.to_IPA()}/')
+    
+    def to_IPA(self) -> str:
+        """Function to return the IPA symbol for a phoneme as a string.
+
+        Returns:
+            A string representing the IPA symbol for a phoneme.
+        """
+        
+        # TODO: Fix
+        if self.xsampa == '_j':
+            ipa = __phon__.to_IPA('z' + self.xsampa)[-1] # workaround to get only the '_j' superscript. phonetic_manipulation package seems to have an issue with this. The letter z is not used in ksingiak.
+
+        else:
+            ipa = __phon__.to_IPA(self.xsampa)
+    
+        return(ipa)
+        
+    def is_consonant(self) -> bool:
+        """Checks if the phoneme is a consonant.
+
+        Returns:
+            ``True`` if the given string is a consonant, ``False`` otherwise.
+        """   
+        return(self.to_IPA() in __phon__.consonants)
+        
+    def is_vowel(self) -> bool:
+        """Checks if the phoneme is a vowel.
+
+        Returns:
+            ``True`` if the given string is a vowel, ``False`` otherwise.
+        """   
+        return(self.to_IPA() in __phon__.vowels)
+        
+PhonemicSequence = List[Phoneme]          
+    
+
+
+
+
+
+
+
+# # # ===== MORPHOLOGY / LEXICON ===== # # #
 
 ## TODO: Make phonemes a class method. Per Chomsky (1957), morphemes are thought of as an intermediate "level" between sentences and phonemes. Words should have morphemes, morphemes phonemes.
 ## TODO: Has a Semantic-Conceptual Framework category (ksingiak.py)
@@ -826,48 +565,49 @@ class Lexeme(SyntaxObject):
     
         **See `SyntaxObject`.
         
-        features (`SyntacticFeatureSet`):       Syntactic features associated with the lexeme.
-        gloss (`str`):                          Gloss string indicating the lexeme.
-        phonemes (`Utterance`):                 Sequence of phonemes constituting the lexeme.
-        semantic_exp 
-        semantic_logic
-        token (`str`):                          String text representation of the lexeme.
+        phonemes (`PhonemicSequence`):          Sequence of phonemes constituting the lexeme.
+        semantic_exp (`str`):
+        semantic_rule (`SemanticRule`):
+        syntactic_exp (`str`):
+        syntactic_rule (`SyntaxRule`):
+        
     
     
     """
     
-    def __init__(self, token: str, phonemes: Utterance=None, features: SyntacticFeatureSet=set(), semantics: str=None):
-        """Initializes a `Word` object from a gloss string or SyntacticChain.
-
-        Parameters:
-            morphemes: The SyntacticChain containing all morphemes and lexemes used to construct a word.
+    def __init__(self, token: str, language):
+        """Initializes a `Lexeme` object from a morphological gloss string or SyntacticChain.
         """
-        super().__init__()
-        
+        super().__init__(token, language)
         self.token = token
-        self.phonemes = phonemes
-        self.gloss = None # specific assignment instructions depend upon `Word` vs. `Morpheme`
-        self.features = features
         
-        ## semantic meaning (identity-function by default)
-        symbolic, logical = parse_semantic_formula(semantics)
-        self.semantic_exp = symbolic
-        self.semantic_logic = logical
+        
+        gram = self.language.struct['grammar']
+        lexeme_conditons = 'IsPrimitive == 1'
+        r = gram.query(lexeme_conditions).set_index('Marker').loc[token]
+        
+        self.phonemes = r.SyntaxRule.constituents
+        
+        self.semantic_exp = r.SemanticRuleFormula
+        self.semantic_rule = r.SemanticRule
+        self.syntactic_exp = r.SyntacticRuleFormula
+        self.syntactic_rule = r.SyntacticRule
+        
     
     
-    def transcribe(self, system='IPA') -> str:
+    def transcribe(self, transcription='IPA') -> str:
         """The standard phonetic transcription of the lexeme.
         
         Returns:
             The standard transcription string from the sequence of `Phoneme` objects associated with the standard pronunciation of a lexeme.
             
         """
-        if system == 'XSAMPA':
+        if transcription == 'XSAMPA':
             return ''.join([p.xsampa for p in self.phonemes])
-        elif system == 'IPA':
+        elif transcription == 'IPA':
             return ''.join([p.to_IPA() for p in self.phonemes])
         else:
-            raise ValueError(f"Unsupported transcription system specified: {system}")
+            raise ValueError(f"Unsupported transcription system specified: {transcription}")
             
 LexemicSequence = Tuple[Lexeme] 
 
@@ -879,24 +619,22 @@ class Morpheme(Lexeme):
     
         **See `Lexeme`.
         
-        gloss (`str`):    The gloss string indicating the morpheme.
+        gloss_text (`str`):         The example line of the Leipzig gloss of a morpheme.
+        gloss_morphemic (`str`):    The morphological line of the Leipzig gloss of a morpheme.
 
     """
     
-    def __init__(self, token: str, phonemes: Utterance=None, gloss: str=None, features: SyntacticFeatureSet=set(), semantics: str=None):
-        """Initializes a `Morpheme` object from a gloss string or SyntacticChain.
-
-        Parameters:
-    
-            **See `Lexeme`.
-        
-            gloss (`str`):    The string indicating the grammatical role of the morpheme.
-            
+    def __init__(self, token: str, language):
+        """Initializes a `Morpheme` object from a gloss string or SyntacticChain.            
         """
-        super().__init__(token, phonemes=phonemes, features=features, semantics=semantics)
+        super().__init__(token, language)
         
-        ## gloss for a morpheme is indicated by its unique lexicon entry
-        self.gloss = gloss
+        # gloss strings
+        syntax_rule_name = r.SyntaxRuleName
+        syn = self.language.struct['synthelect']
+        self.gloss_text = syn.set_index('Marker').loc[syntax_rule_name, 'GlossText']
+        self.gloss_morphemic = syn.set_index('Marker').loc[syntax_rule_name, 'GlossMorphemic']
+        
             
     def __repr__(self) -> str:
         """Gives string representation of the word.
@@ -905,12 +643,12 @@ class Morpheme(Lexeme):
             The standard string representation of the word.
         """
         
-        return(f"<Morpheme> {self.token}: /{self.transcribe()}/ (`{self.gloss}`)") 
+        return(f"<Morpheme> `{self.gloss_morphemic}`: /{self.transcribe()}/") 
         
 
 MorphemicSequence = Tuple[Morpheme]  
 
-## TODO: Has a pronunciation cnsisting of a Phoneme sequence derived from the Phonemes of the individual Morpheme objects
+## TODO: Has a pronunciation consisting of a Phoneme sequence derived from the Phonemes of the individual Morpheme objects
 ## TODO: Make it a default that the phonemic sequence is the concatenation of the phoneme sequences of the morphemes of a Word. But may be different as specified explicitly
 ## TODO: Has an approximate translation in a meta-language (EN)
 ## TODO: Method to print as string, options to show gloss, pronunciation, and-or translation
@@ -923,26 +661,30 @@ class Word(Lexeme):
     
         **See `Lexeme`.
         
-        gloss (`MorphemicSequence`):    The sequence of morphemes constituting the word.
+        gloss_text (`str`):                 The example line of the Leipzig gloss of a word.
+        gloss_morphemic (`str`):            The morphological line of the Leipzig gloss of a word.
+        morphemes (`MorphemicSequence`):    The sequence of morphemes constituting the word.
+        phonemes (`PhonemicSequence`):      The sequence of phonemes constituting the word.
     
     """
     
-    def __init__(self, token: str, phonemes: Utterance=None, lexemes: LexemicSequence=None, features: SyntacticFeatureSet=set(), semantics: str=None):
+    def __init__(self, token: str, lexemes: LexemicSequence):
         """Initializes a `Word` object from a gloss string or SyntacticChain.
+        """            
         
-        **Note: A `Word` takes a sequence of lexemes, rather than morphemes, as an input parameter, yet possesses an attribute called `morphemes`, as once lexemes become aggregated into a larger word, they become morphemes of that word, whether the constituents themselves were lexically fragmentary morphemes or lexically whole words.
-
-        Parameters:
-            morphemes: The SyntacticChain containing all morphemes and lexemes used to construct a word.
-        """
-        super().__init__(token, phonemes=phonemes, features=features, semantics=semantics)
-            
-        if is_lexemic_sequence(lexemes):
-            self.gloss = '-'.join(s.gloss for s in lexemes)
-            self.morphemes: LexemicSequence = lexemes
-        else:
-            raise ValueError('Input contains invalid syntactic objects.')
-            
+        assert is_lexemic_sequence(lexemes)
+        assert len(set(x.language for x in lexemes)) == 1 ## ensure all constituent lexemes are syntactic objects of the same language
+        
+        super().__init__(token, lexemes[0].language)
+        self.morphemes = lexemes
+        self.phonemes = tuple(flatten_list([m.phonemes for m in self.morphemes]))
+        
+        # gloss strings
+        syntax_rule_name = r.SyntaxRuleName
+        syn = self.language.struct['synthelect']
+        self.gloss_text = '-'.join(s.gloss_text for s in lexemes)
+        self.gloss_morphemic = '-'.join(s.gloss_morphemic for s in lexemes)
+  
     def __repr__(self) -> str:
         """Gives string representation of the word.
 
@@ -950,7 +692,7 @@ class Word(Lexeme):
             The standard string representation of the word.
         """
         
-        return(f"<Word> {self.token}: /{self.transcribe()}/ (`{self.gloss}`)") 
+        return(f"<Word> {self.token}: (/{self.transcribe()}/, `{self.gloss}`)") 
         
         
 
@@ -961,22 +703,32 @@ class PhraseStructure(SyntaxObject):
     See Chomsky, 1957 p. 26--33.
 
     Attributes:
-        _id (`str`):                            Unique identifier for the lexeme.
-        chain (`SyntacticChain`):               Ordered sequence of syntactic objects making up the Phrase Structure
-        features (`tuple`):                     Syntactic feature(s) pertaining to the structure
-        struct (`dict`)                         Hierarchically-ordered structure of syntactic objects
+    
+        **See `SyntaxObject`.
+        
+        chain (`SyntacticChain`):           Ordered sequence of syntactic objects making up the Phrase Structure
+        constituents (`SyntacticChain`):    The ordered pair of directly constituent syntactic objects comprising the branches of the structure.
+        struct (`dict`)                     Hierarchically-ordered structure of syntactic objects
     """
     
-    def __init__(self, s1: SyntaxObject, s2: SyntaxObject, head_features: SyntacticFeatureSet, syntactic_operation: str):
+    def __init__(self, s1: SyntaxObject, s2: SyntaxObject, head_features: SyntacticFeatureSet, syntactic_operation: str, marker: str=None):
         
         # initialize based on `SyntaxObject` constructor
-        super().__init__(constituents=(s1, s2), features=head_features)
+        assert is_lexemic_sequence(lexemes)
+        assert len(set(x.language for x in [s1, s2])) == 1 ## ensure all constituents are syntactic objects of the same language
         
-        # token
+        self.marker = marker
+        self.language = s1.language
+        
+        self.features = head_features 
+        
+        self.constituents = (s1, s2)
+        
+        # sign
         if syntactic_operation == 'iso':
-            token = s1.token + ' ' + s2.token
+            self.sign = s1.sign + ' ' + s2.sign
         elif syntactic_operation == 'agg':
-            token = s1.token + '.' + s2.token
+            self.sign = s1.sign + s2.sign
         else:
             raise ValueError(f"Invalid syntactic operation type specified: {syntactic_operation}")
         
@@ -991,17 +743,18 @@ class PhraseStructure(SyntaxObject):
         else:
             self.chain: SyntacticChain = tuple(flatten_list([list(s.chain) if isinstance(s, PhraseStructure) else s for s in (s1, s2)]))
         
-        # _id
-        self._id = random_string()
         
-        # compose the constituents to create the head of the branch-structure
-        S = self.compose(s1, s2, features=head_features, operation=syntactic_operation)
+        ## Still needed?       
+        # # compose the constituents to create the head of the branch-structure
+        # S = self.compose(s1, s2, features=head_features, operation=syntactic_operation)
         
-        # quick-reference struct for analytic levels
+        # # quick-reference struct for analytic levels
         self.strata = {
-            'nodes': (S, s1, s2),
-            'features': (head_features, s1.features, s2.features)
+            'signs': (self.sign, s1.sign, s2.sign),
+            'features': (self.features, s1.features, s2.features)
         }
+        
+        
         
     
     @memoized_parameterless_method
@@ -1012,65 +765,65 @@ class PhraseStructure(SyntaxObject):
             The standard string representation of the Phrase Structure.
         """
         
-        return(f'<PhraseStructure> {self.token} {{{"".join([f.tag for f in self.features])}}}  (#{self._id})') 
+        return(f'<PhraseStructure> {self.marker} {{{"".join([phi.marker for phi in self.features])}}}') 
         
         
-    def compose(self, s1: SyntaxObject, s2: SyntaxObject, features: str, operation: str):
-        """
-        `operation` types
-            'iso':  Isolative Addition
-            'agg':  Agglutination
+    # def compose(self, s1: SyntaxObject, s2: SyntaxObject, features: str, operation: str):
+        # """
+        # `operation` types
+            # 'iso':  Isolative Addition
+            # 'agg':  Agglutination
             
-        Returns:
-            `Word` + `Morpheme`     ->      `Word`*
-            `Morpheme` + `Morpheme` ->      `Word`*
-            `Word` `Word`           ->      `SyntacticChain`
+        # Returns:
+            # `Word` + `Morpheme`     ->      `Word`*
+            # `Morpheme` + `Morpheme` ->      `Word`*
+            # `Word` `Word`           ->      `SyntacticChain`
             
-        *Note: assumes that the result is a `Word`, with no judgement made as to the validity. Ths should be checked separately, i.e. by checking if its spelling appears as an entry in `Language.struct['lexicon']`.
+        # *Note: assumes that the result is a `Word`, with no judgement made as to the validity. Ths should be checked separately, i.e. by checking if its spelling appears as an entry in `Language.struct['lexicon']`.
             
-        """
+        # """
         
-        # `Word` + `Morpheme` -> `Word`
-        # `Morpheme` + `Morpheme` -> `Word`
-        if operation == 'agg':
+        # # `Word` + `Morpheme` -> `Word`
+        # # `Morpheme` + `Morpheme` -> `Word`
+        # if operation == 'agg':
             
-            # **Note: `semantics` parameter will default to `None`, since we need to construct a meaning anchored in use-value in context separately using semantic rules.
+            # # **Note: `semantics` parameter will default to `None`, since we need to construct a meaning anchored in use-value in context separately using semantic rules.
             
-            if isinstance(s1, Lexeme) and isinstance(s2, Lexeme):
-                lexemes = (s1, s2)
-            elif isinstance(s1, PhraseStructure) and isinstance(s2, Lexeme):
-                lexemes = s1.chain + (s2,)
-            elif isinstance(s1, Lexeme) and isinstance(s2, PhraseStructure):
-                lexemes = (s1,) + s2.chain
-            else:
-                raise TypeError(f"Invalid input types for agglutinative addition: {type(s1)}, {type(s2)}")
+            # if isinstance(s1, Lexeme) and isinstance(s2, Lexeme):
+                # lexemes = (s1, s2)
+            # elif isinstance(s1, PhraseStructure) and isinstance(s2, Lexeme):
+                # lexemes = s1.chain + (s2,)
+            # elif isinstance(s1, Lexeme) and isinstance(s2, PhraseStructure):
+                # lexemes = (s1,) + s2.chain
+            # else:
+                # raise TypeError(f"Invalid input types for agglutinative addition: {type(s1)}, {type(s2)}")
             
             
-            result = Word(
-                token = s1.token + s2.token, 
-                phonemes = s1.phonemes + s2.phonemes, 
-                lexemes = lexemes, 
-                features = features
-            )
+            # result = Word(
+                # token = s1.token + s2.token, 
+                # phonemes = s1.phonemes + s2.phonemes, 
+                # lexemes = lexemes, 
+                # features = features
+            # )
             
-        # `Word` `Word` -> (`Word`, `Word`)
-        elif operation == 'iso':
-            return (s1, s2)
+        # # `Word` `Word` -> (`Word`, `Word`)
+        # elif operation == 'iso':
+            # return (s1, s2)
             
-        else:    
-            pass
+        # else:    
+            # pass
         
-        # Check on Semantic-Conceptual Framework Rule #0
-        # [`OntologicalPrimitive`, `DialecticPrimitive` * n , `FunctionalTag`] -> `Word`
-        if isinstance(result, list) and \
-        (result[0].morphological_class_id == 1 \
-        and {m.morphological_class_id for m in result[1:-1]} == {2} \
-        and result[-1].morphological_class_id == 3):
-            # print(result, features)
-            return Word(result, features=features)
+        # # Check on Semantic-Conceptual Framework Rule #0
+        # # [`OntologicalPrimitive`, `DialecticPrimitive` * n , `FunctionalTag`] -> `Word`
+        # if isinstance(result, list) and \
+        # (result[0].morphological_class_id == 1 \
+        # and {m.morphological_class_id for m in result[1:-1]} == {2} \
+        # and result[-1].morphological_class_id == 3):
+            # # print(result, features)
+            # return Word(result, features=features)
         
         
-    def show_tree(self, level='constituents'):
+    def show_tree(self, level='features'):
         """
         Show Tree structure
         
@@ -1228,9 +981,6 @@ class SemanticRule(Rule):
 
 
 
-       
-
-
 ## TODO: merge() = S1 S2 --> S3 (Understands juxtapose() versus agglutinate() depending on 'A B -> C' versus 'A + B -> C'. Also reads and understands specific morphological/lexical class based on content in square brackets, i.e. 'A[P]' means 'A such that A is a pronoun'
 class SyntaxRule(Rule):
     """Syntax describes the set of syntactic rules which operate on idealized syntactic objects and recursively generate a Phrase Structure corresponding to a grammatically correct sentence. The (more-or-less) objective component of language which is conditioned by common convention and mutual intelligibility.
@@ -1247,7 +997,7 @@ class SyntaxRule(Rule):
         merge():                        Applies the syntactic rule upon its constituents.
     """
 
-    def __init__(self, tag: str, formula: str, constituents: tuple, head: SyntacticFeature, operation: str):
+    def __init__(self, marker: str, formula: str, constituents: tuple, head: SyntacticFeature, operation: str):
         """Initializes a `SyntaxRule` object from specified input parameters.
 
         Parameters:
@@ -1256,7 +1006,7 @@ class SyntaxRule(Rule):
                 '+' (plus):     specifies an agglutination operation
                 ' ' (space):    specifies an isolative addition operation
         """
-        self.tag = tag
+        self.marker = marker
         self.operation = operation
         self.constituents = constituents
         self.head = head
@@ -1264,24 +1014,41 @@ class SyntaxRule(Rule):
        
     @memoized_parameterless_method
     def __repr__(self) -> str:
-        """Computes the string representation of the semantic rule.
+        """Computes the string representation of the syntactic rule.
 
         Returns:
-            The standard string representation of the semantic rule.
+            The standard string representation of the syntactic rule.
         """
         
-        a = self.constituents[0].tag
-        if isinstance(a, set): a = '{'+', '.join(a)+'}'
+        ## A -> B
+        ## {A, B} -> C
+        if isinstance(self.constituents, SyntacticFeature):
+            
+            a = self.constituents            
+            
+            return(f"<SyntaxRule> {a.tag} {chr(int('2192', 16))} {self.head.tag}")
         
+        elif set([type(x) for x in self.constituents]) == {SyntacticFeature}:
         
-        if len(self.constituents) > 1:
-            b = self.constituents[1].tag
-            if isinstance(b, set): b = '{'+', '.join(b)+'}'
-            return(f"<SyntaxRule> {{{a}}}{_sign[self.operation]}{{{b}}} {chr(int('2192', 16))} {self.head.tag}")
+            a = self.constituents[0].tag
+            if isinstance(a, set): a = '{'+', '.join(a)+'}'
+            
+            
+            if len(self.constituents) > 1:
+                b = self.constituents[1].tag
+                if isinstance(b, set): b = '{'+', '.join(b)+'}'
+                return(f"<SyntaxRule> {{{a}}}{_sign[self.operation]}{{{b}}} {chr(int('2192', 16))} {self.head.tag}")
+            
+            else:
+                return(f"<SyntaxRule> {{{a[0]}}} {chr(int('2192', 16))} {self.head.tag}")
+                
+        ## [dOg] -> CN        
+        elif set([type(x) for x in self.constituents]) == {Phoneme}:
+            
+            return(f"<SyntaxRule> [{''.join([x.to_IPA() for x in self.constituents])}] {chr(int('2192', 16))} {self.head.tag}")
         
         else:
-            return(f"<SyntaxRule> {{{a[0]}}} {chr(int('2192', 16))} {self.head.tag}")
-        
+            raise ValueError(f"Invalid constituent or head object type! {self.tag}: {self.constituents}")
         
         
         
@@ -1445,98 +1212,70 @@ class Language:
         # # PRIMARY STRUCTS
         self.struct = struct
         
-        # Function to look up syntactic class descriptors
-        def create_syntactic_feature(s):
-            return SyntacticFeature(s, descriptor=self.struct['synlect'].set_index('Token').loc[s, 'Description'])
         
-        # Synlect and Idiolect
+        
+        # synthelect and Idiolect
             
-        ## add `Constituents`, `Head`, `SyntaxRule` columns
-        self.struct['synlect']['Constituents'] = None
-        for key, row in self.struct['synlect']\
+        ## add `Constituents`, `Head` columns as objects
+        self.struct['synthelect']['Head'] = None
+        self.struct['synthelect']['Constituents'] = None
+        
+        ## for all Morphemes, Syntactic Classes, Words, and Rules
+        for key, symphon in self.struct['synthelect']\
             .query('IsPrimitive == 0')\
             .iterrows(): 
-                
+   
+ 
+            head, constituents, syntactic_operation = None, None, None
+    
+            ## Morphemes / Words / Rules
             ## parse formula for constituent and head syntactic features
-            if not pd.isna(row['SyntaxRuleFormula']):
-                antecedent, consequent = row['SyntaxRuleFormula'].split(' -> ')
             
-            if re.search(r'^\[.*\]$', antecedent):
-                s = antecedent[1:-1]
-                constituents = tuple([Phoneme(c) for c in s])
-                syntactic_operation = 'concat'
-            
-            elif not pd.isna(row['SyntaxRuleFormula']):
+            form = symphon['SyntaxRuleFormula']
+            if not pd.isna(form):
                 
-                c = consequent
+                marker = symphon['Marker']
+                constituents, head, rule = self.parse_syntactic_rule(marker, form)
                 
-                if re.search(r'^\w+$', antecedent):
-                    a = tuple([antecedent])
-                    syntactic_operation = None   
-                    
-                    syntactic_feature_a = create_syntactic_feature(a)
-                    syntactic_feature_c = create_syntactic_feature(c)
-
-                    ## `Constituents`, `Head`
-                    constituents = tuple([syntactic_feature_a])
-                    head = syntactic_feature_c
-                    
-                elif re.search(r'(' + re.escape(_sign['agg']) + '|' + '(?<!,)\s' + ')', antecedent):
-
-                    
-                    if re.search(re.escape(_sign['agg']), antecedent):
-                        a, b = antecedent.split(_sign['agg'])
-                        syntactic_operation = 'agg'
-
-                    elif re.search(r'(?<!,)\s', antecedent):
-                        a, b = re.split(r'(?<![,+>])\s', antecedent)
-                        syntactic_operation = 'iso'
-                        
-                    else:
-                        raise ValueError(f"Invalid formula: {row['SyntaxRuleFormula']}!")
-                        
-                    ## constituent feature designators can be sets or sequences, these are inclusive of the features that can stand in their place
-                    if re.search(r'\{.*\}', a): 
-                        a = set(a[1:-1].split(', '))
-                    if re.search(r'\{.*\}', b): 
-                        b = set(b[1:-1].split(', '))
-            
-
-                    syntactic_feature_a = create_syntactic_feature(a)
-                    syntactic_feature_b = create_syntactic_feature(b)
-                    syntactic_feature_c = create_syntactic_feature(c)
-                    
-                    ## `Constituents`, `Head`
-                    constituents = (syntactic_feature_a, syntactic_feature_b)
-                    head = syntactic_feature_c
-                    
-                else:
-                    raise ValueError(f"Invalid formula: {row['SyntaxRuleFormula']}!")
-                    
-                    
-                self.struct['synlect'].loc[key, 'Head'] = head
-                self.struct['synlect'].at[key, 'Constituents'] = constituents ## Note: The .at accessor avoids some internal checks that .loc performs, which avoids associated issues with tuple unpacking
+                ## `Constituents`, `Head`
+                ## Note: The .at accessor avoids some internal checks that .loc performs, which avoids associated issues with tuple unpacking
+                self.struct['synthelect'].at[key, 'Head'] = head
+                self.struct['synthelect'].at[key, 'Constituents'] = constituents 
 
                 ## `SyntaxRule`
-                self.struct['synlect'].loc[key, 'SyntaxRule'] = SyntaxRule(tag=row['Token'], 
-                    formula=row['SyntaxRuleFormula'], 
-                    constituents=constituents,
-                    head=head,
-                    operation=syntactic_operation
+                self.struct['synthelect'].loc[key, 'SyntaxRule'] = rule
+            
+           
+            ## Syntactic Classes
+            ## - requires special logic, as these dannot be specified by their own syntactic rule, and serve only as the antecedent or consequent of rules
+            elif symphon['IsPrototype']:
+                
+                marker = symphon['Marker']
+                syntactic_feature = self.create_syntactic_feature(marker)
+                
+                ## `Constituents`, `Head`
+                ## Note: The .at accessor avoids some internal checks that .loc performs, which avoids associated issues with tuple unpacking
+                self.struct['synthelect'].at[key, 'Head'] = syntactic_feature
+                self.struct['synthelect'].at[key, 'Constituents'] = syntactic_feature 
+
+                ## `SyntaxRule`
+                self.struct['synthelect'].loc[key, 'SyntaxRule'] = SyntaxRule(marker=marker, 
+                    formula=f"{marker} -> {marker}", 
+                    constituents=syntactic_feature,
+                    head=syntactic_feature,
+                    operation=None
                 )
                 
-            elif row['IsPrototype']:
-                pass ## Syntactic Class
             
             else:
-                raise ValueError(f"Invalid setup: non-primitive symphon specified without designation as Prototype {row['Token']}")
+                raise ValueError(f"Invalid setup: non-primitive symphon specified without designation as Prototype {symphon['Marker']}")
         
         ## add `SemanticRule` column
-        for key, row in self.struct['idiolect'].iterrows():
-            self.struct['idiolect'].loc[key, 'SemanticRule'] = SemanticRule(row['Token'], row['SemanticRuleFormula'])
+        for key, logon in self.struct['idiolect'].iterrows():
+            self.struct['idiolect'].loc[key, 'SemanticRule'] = SemanticRule(logon['Marker'], logon['SemanticRuleFormula'])
         
         ## post-process        
-        for construct in ('synlect', 'idiolect'):
+        for construct in ('synthelect', 'idiolect'):
             self.struct[construct] = self.struct[construct][list(schema[construct].keys())]
 
         
@@ -1548,7 +1287,7 @@ class Language:
             
         ## join syntactic, semantic rule data
         self.struct['grammar'] = self.struct['grammar']\
-            .merge(self.struct['synlect'][['Token','SyntaxRuleFormula','SyntaxRule']], how='left', left_on='SyntaxRuleName', right_on='Token')\
+            .merge(self.struct['synthelect'][['Token','SyntaxRuleFormula','SyntaxRule']], how='left', left_on='SyntaxRuleName', right_on='Token')\
             .merge(self.struct['idiolect'][['Token','SemanticRuleFormula','SemanticRule']], how='left', left_on='SemanticRuleName', right_on='Token')
         
         ## post-process
@@ -1563,7 +1302,7 @@ class Language:
         self.data = dict()
         
         # Phonology
-        self.data['phonology'] = self.struct['synlect']\
+        self.data['phonology'] = self.struct['synthelect']\
             .query("IsPrimitive == 1")\
             .drop(['IsPrimitive', 'IsWord', 'IsPrototype', 'GlossText', 'GlossMorphemic', 'SyntaxRuleFormula', 'Constituents', 'Head', 'SyntaxRule'], axis=1)
         
@@ -1571,17 +1310,17 @@ class Language:
         # self.alphabet = Alphabet(data=features['Alphabet']) if 'Alphabet' in features.keys() else None
            
         # Lexicon
-        self.data['lexicon'] = self.struct['synlect']\
+        self.data['lexicon'] = self.struct['synthelect']\
             .query("IsWord == 1")\
             .drop(['IsPrimitive', 'IsWord', 'IsPrototype', 'Constituents', 'Head', 'SyntaxRule'], axis=1)
         
         # Morphology       
-        self.data['morphology'] = self.struct['synlect']\
+        self.data['morphology'] = self.struct['synthelect']\
             .query("IsPrototype == 1")\
             .drop(['IsPrimitive', 'IsWord', 'IsPrototype'], axis=1)
         
         # Syntax       
-        self.data['syntax'] = self.struct['synlect']\
+        self.data['syntax'] = self.struct['synthelect']\
             .query("IsPrimitive == 0 & IsPrototype == 0 & IsPrototype == 0")\
             .drop([ 'IsPrimitive', 'IsWord', 'IsPrototype', 'GlossText', 'GlossMorphemic', 'Description', 'Comments'], axis=1)
         
@@ -1617,7 +1356,7 @@ class Language:
         return(f"<Language> {self.name}")
         
     
-    def display(self, item: str) -> pd.DataFrame:
+    def display_table(self, item: str) -> pd.DataFrame:
         """Shows the "struct" dataset of patterns/rules adopted in a language
         
         Returns:
@@ -1630,6 +1369,146 @@ class Language:
             return self.data[item]
         else:
             raise ValueError(item + " is not a recognized linguistic analysis!")
+    
+
+    def create_syntactic_feature(self, s: object):
+        """Function to look up syntactic features with associated descriptor.
+        
+        Returns:
+            Set of syntactic features.
+        """
+        if isinstance(s, str):
+            prototype_conditions = "IsPrototype == 1"
+            return { SyntacticFeature(s, descriptor=self.struct['synthelect'].query(prototype_conditions).set_index('Marker').loc[s, 'Description']) }
+        elif isinstance(s, set):
+            return set(flatten_list([list(self.create_syntactic_feature(phi)) for phi in s]))
+        else:
+            raise ValueError("Input must be string or set!")
+   
+    def read_text_as_phonemes(self, text: str, system: str='XSAMPA') -> PhonemicSequence:
+        """Parses a sequence of `Phoneme` objects from a phonetic text string like:
+        
+            '[m{n]' -> (<Phoneme> /m/, <Phoneme> /ae/, <Phoneme> /n/)
+        
+        Returns:
+            A PhonemicSequence, or sequence of `Phoneme` objects.
+            
+        """
+        
+        if is_phonetic(text):
+            
+            possible_phoneme_strings = [t[1:-1] for t in self.struct['synthelect'].query("IsPrimitive == 1").Marker.values]
+            n_graphs = [t for t in possible_phoneme_strings if len(t) > 1]
+            
+            symbols = []
+            i = 0
+
+            while i < len(text):
+                matched = False
+                ## check for any n-graph (n > 1) starting at the current position
+                for n_graph in n_graphs:
+                    if text[i:i+len(n_graph)] == n_graph:
+                        symbols.append(n_graph)
+                        i += len(n_graph)
+                        matched = True
+                        break
+
+                if not matched:
+                    ## add the current character if no n-graph is matched
+                    symbols.append(text[i])
+                    i += 1
+
+            result = [Phoneme(s, self) for s in symbols]
+            
+            return tuple(result)
+            
+            
+        else:
+            raise ValueError("Input must be a string of phonetic text enclosed in brackets [].")
+    
+    def parse_syntactic_rule(self, marker: str, form: str) -> tuple:
+        """Parses a syntactic rule formula from a string like:
+        
+            'A -> B'
+        
+        Returns:
+            Constituent, head, and rule objects.
+            
+        """
+        antecedent, consequent = form.split(' -> ')
+            
+        ## Words, Morphemes
+        if is_phonetic(antecedent):
+            s = antecedent[1:-1]
+            constituents = self.read_text_as_phonemes(s) ## `Constituents`
+            if re.search(r'\{.*\}', consequent): 
+                consequent = set(consequent[1:-1].split(', '))
+            head = self.create_syntactic_feature(consequent) ## `Head`
+            syntactic_operation = 'concat'
+            
+            
+        
+        ## Rules
+        else:
+            
+            c = consequent
+            
+            ## A -> B
+            if re.search(r'^\w+$', antecedent):
+                a = antecedent
+                syntactic_operation = None   
+                
+                syntactic_feature_a = self.create_syntactic_feature(a)
+                syntactic_feature_c = self.create_syntactic_feature(c)
+                
+
+                ## `Constituents`, `Head`
+                constituents = tuple([syntactic_feature_a])
+                head = syntactic_feature_c
+            
+            ## A + B-> C
+            ## A B -> C
+            elif re.search(r'(' + re.escape(_sign['agg']) + '|' + '(?<!,)\s' + ')', antecedent):
+
+                
+                if re.search(re.escape(_sign['agg']), antecedent):
+                    a, b = antecedent.split(_sign['agg'])
+                    syntactic_operation = 'agg'
+
+                elif re.search(r'(?<!,)\s', antecedent):
+                    a, b = re.split(r'(?<![,+>])\s', antecedent)
+                    syntactic_operation = 'iso'
+                    
+                else:
+                    raise ValueError(f"Invalid formula: {form}!")
+                    
+                ## constituent feature designators can be sets or sequences, these are inclusive of the features that can stand in their place
+                if re.search(r'\{.*\}', a): 
+                    a = set(a[1:-1].split(', '))
+                if re.search(r'\{.*\}', b): 
+                    b = set(b[1:-1].split(', '))
+        
+
+                syntactic_feature_a = self.create_syntactic_feature(a)
+                syntactic_feature_b = self.create_syntactic_feature(b)
+                syntactic_feature_c = self.create_syntactic_feature(c)
+                
+                
+                constituents = (syntactic_feature_a, syntactic_feature_b)
+                head = syntactic_feature_c
+                
+            else:
+                raise ValueError(f"Invalid formula: {form}!")
+                
+        F = SyntaxRule(marker=marker, 
+                    formula=form, 
+                    constituents=constituents,
+                    head=head,
+                    operation=syntactic_operation
+                )
+                
+        return constituents, head, F    
+
     
     def grammar_rule(self, id: str) -> GrammarRule:
         """Grabs a rule from the 'grammar' struct based on its lookup name, i.e. L0, L1, etc.
@@ -2301,6 +2180,23 @@ def is_lexemic_sequence(_input: list) -> bool:
         `True` if input is a valid lexemic sequence, `False` otherwise
     """
     return(set([isinstance(s, Lexeme) for s in _input]) == {True})  
+    
+def is_phonetic(_input: str) -> bool:
+    """Checks whether input is a string of phonetic text.
+    
+    Parameters:
+        _input: Text to check
+
+    Returns:
+        `True` if input is a valid string ofphonetic text, `False` otherwise
+    """
+    # Regex pattern for phonetic text
+    __phonetic__ = r'^\[.*\]$'
+    
+    if re.search(__phonetic__, _input):
+        return True
+    else:
+        return False
 
 def parse_semantic_formula(symbolic: str, varindex: int = 0) -> object:
     """Reads in a semantic expression string as a python object.
@@ -2344,18 +2240,18 @@ def load(path: str, name: str='Unnamed') -> Language:
     # print(dir)
     
     # check all necessary components present
-    assert 'synlect.csv' in dir
+    assert 'synthelect.csv' in dir
     assert 'idiolect.csv' in dir
     assert 'grammar.csv' in dir
     
     # load datasets
-    synlect = pd.read_csv(f'{path}/struct/synlect.csv').reset_index(names='_symphonDID')
+    synthelect = pd.read_csv(f'{path}/struct/synthelect.csv').reset_index(names='_symphonDID')
     idiolect = pd.read_csv(f'{path}/struct/idiolect.csv').reset_index(names='_logonDID')
     grammar = pd.read_csv(f'{path}/struct/grammar.csv').reset_index(names='_grammarDID')
    
     # instantiate and return `Language` object
     return Language({
-        'synlect':      synlect,
+        'synthelect':      synthelect,
         'idiolect':     idiolect,
         'grammar':      grammar
     }, name=name)

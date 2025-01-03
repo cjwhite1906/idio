@@ -1,4 +1,4 @@
-﻿Token,IsPrimitive,SemanticRuleFormula,Description,Comments
+﻿Marker,IsPrimitive,SemanticRuleFormula,Description,Comments
 G_INDEF,1,"lambda zeta: (lambda phi: Formula('E', __var__, Formula('&', zeta(__var__), phi(__var__))))",Indefinite article,
 G_man,1,"lambda x: Formula('_man', [Term(x)])",,
 G_dog,1,"lambda x: Formula('_dog', [Term(x)])",,

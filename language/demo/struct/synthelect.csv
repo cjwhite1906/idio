@@ -1,4 +1,4 @@
-﻿Token,IsPrimitive,IsWord,IsPrototype,GlossText,GlossMorphemic,SyntaxRuleFormula,Description,Comments
+﻿Marker,IsPrimitive,IsWord,IsPrototype,GlossText,GlossMorphemic,SyntaxRuleFormula,Description,Comments
 [a],1,0,0,,,,open front unrounded vowel,French dame [dam]
 [b],1,0,0,,,,voiced bilabial plosive,"English bed [bEd], French bon [bO~]"
 [d],1,0,0,,,,voiced alveolar plosive,"English dig [dIg], French doigt [dwa]"
@@ -59,22 +59,19 @@
 a,0,1,0,a,INDEF,[@] -> Det,,
 man,0,1,0,man,,[m{n] -> CN,,
 dog,0,1,0,dog,,[dOg] -> CN,,
-Cameron,0,1,0,Cameron,,[k{mr@n] -> PN,,
-walk,0,1,0,walk,,"[wOk] -> {V, V_voc}",,
+Cameron,0,1,0,Cameron,,[k{mr\@n] -> PN,,
+walk,0,1,0,walk,,[wOk] -> V,,
 Poss,0,0,1,'s,,[z] -> Poss,Possessive marker,
 Pl,0,0,1,s,,[z] -> Pl,Plural marker,
-3sg_voc,0,0,1,s,3sg,[z] -> 3sg_voc,3rd person singular verb marker (voiced),
-3sg_unv,0,0,1,s,3sg,[s] -> 3sg_unv,3rd person singular verb marker (unvoiced),
+3sg,0,0,1,s,,[z] -> 3sg,3rd person singular verb marker,
 Det,0,0,1,,,,Determiner,
 NP,0,0,1,,,,Noun Phrase,
 CN,0,0,1,,,,Common noun,
 PN,0,0,1,,,,Proper noun,
-V_voc,0,0,1,,,,Verb (voiced consonant final),
-V_unv,0,0,1,,,,Verb (unvoiced consonant final),
 V,0,0,1,,,,Verb,
 F0,0,0,0,,,Det CN -> NP,Modification of noun phrase head by quantifier,
 F1,0,0,0,,,NP + Poss -> Det,Possessive construction,
 F2,0,0,0,,,PN -> NP,Proper noun as noun,
 F3,0,0,0,,,CN + Pl -> CN,Standard pluralization,
-F4,0,0,0,,,V_voc + 3sg_voc -> V,3rd person singular verb marking (voiced),
-F5,0,0,0,,,V_unv + 3sg_unv -> V,3rd person singular verb marking (unvoiced),
+F4,0,0,0,,,V + 3sg -> V,3rd person singular verb marking (voiced),
+F5,0,0,0,,,V + 3sg -> V,3rd person singular verb marking (unvoiced),

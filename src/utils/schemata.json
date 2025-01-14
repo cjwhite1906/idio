@@ -1,7 +1,7 @@
 {
-	"synlect": {
+	"synthelect": {
 		"_symphonDID":					"int", 
-		"Token":						"str", 
+		"Marker":						"str", 
 		"IsPrimitive":					"int",
 		"IsWord":						"int",
 		"IsPrototype":					"int",
@@ -17,24 +17,19 @@
 	
 	"idiolect": {
 		"_logonDID":					"int", 
-		"Token":                        "str", 
+		"Marker":						"str", 
 		"IsPrimitive":					"int",
 		"SemanticRuleFormula":			"str",
-		"SemanticRule":					"SemanticRule",
 		"Description":                  "str", 
 		"Comments":                     "str"
 	},
 	
 	"grammar": {
 		"_grammarDID":					"int", 
-		"Token":						"str", 
-		"GrammarRule":					"GrammarRule",
+		"Marker":						"str", 
+		"IsPrimitive":					"int",
 		"SyntaxRuleName":				"str",
-		"SyntaxRuleFormula":			"str",
-		"SyntaxRule":					"SyntaxRule",
 		"SemanticRuleName":				"str",
-		"SemanticRuleFormula":			"str",
-		"SemanticRule":					"SemanticRule",
 		"Description":					"str", 
 		"Comments":						"str"
 	},
@@ -62,7 +57,7 @@
 	
 	"syntax": {
 		"_syntaxDID":					"int", 
-		"Tag":							"str", 
+		"Marker":						"str", 
 		"Formula":						"str",
 		"IsPrimitive":					"int",
 		"HeadSyntacticFeature":			"SyntacticFeature",

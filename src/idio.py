@@ -464,22 +464,22 @@ class SyntacticFeature():
 SyntacticFeatureSet = Set[SyntacticFeature] 
 
 # TODO: .rules() -> gets all rules after setup complete
-class SyntaxObject:
-    """An idealized object which is understood to play a role in some syntactic schema. This includes `Phoneme`, `Lexeme`, (`Morpheme`, `Word`), `PhraseStructure`, and `Sentence` objects. Defined by a triple of objects:
+class SyntheticObject:
+    """An idealized object which is understood to play a role in some syntactic schema. This includes `Phoneme`, `Lexeme` (`Morpheme`/`Word`), `PhraseStructure`, and `Sentence` objects. Defined by a triple of objects:
     
         < S, K, F >
     
     S = The sign which represents it
     K = The set of features
-    F = The set of syntactic rules governing its utilization
+    F = The set of syntactic rules governing its construction
     
     This framework, which considers the constituents of words as taking part in the same mechanism as the constituents of sentences, tends away from the lexicalist hypothesis of Chomsky (1970). 
 
     Attributes:
-        marker (`int`):                         Unique symbolic identifier for the syntactic object.
-        language (`Language`):                  The language-conditions under which the object is intuited.
-        sign (`Sign`):                          The physical sign representing the object.
-        features (`SyntacticFeatureSet`):       Syntactic features pertaining to the object.
+        marker (`str`):                     Unique symbolic identifier for the syntactic object.
+        language (`Language`):              The language-conditions under which the object is intuited.
+        sign (`Sign`):                      The physical sign representing the object.
+        features (`SyntacticFeatureSet`):   Syntactic features pertaining to the object.
             
     Methods:
         rules():                                Syntactic rules governing the utilization of the object.
@@ -488,7 +488,7 @@ class SyntaxObject:
     """
     
     def __init__(self, marker: str, language):
-        """Initializes a `SyntaxObject`. Takes an instance of `Language` as a dependency.
+        """Initializes a `SyntheticObject`. Takes an instance of `Language` as a dependency.
 
         Parameters:
             marker: String symbolic marker for the syntactic object.
@@ -509,22 +509,24 @@ class SyntaxObject:
             The standard string representation of the lexeme.
         """
         
-        return(f'<SyntaxObject> {self.marker}')  
+        return(f'<SyntheticObject> {self.marker}')  
 
-SyntacticChain = List[SyntaxObject] 
+
+
+
 
 
 
 
 # # # ===== PHONOLOGY ===== # # #
 
-class Phoneme(SyntaxObject):
+class Phoneme(SyntheticObject):
     """The vocal conveyor of a single unit of qualitative-semantic meaning, affording the speakers of a language a 
     certain use-value in context.
 
     Attributes:
     
-        **See `SyntaxObject`.
+        **See `SyntheticObject`.
         
         xsampa (`str`):     Extended Speech Assessment Methods Phonetic Alphabet (X-SAMPA) representation of the phoneme.
         ipa (`str):         International Phonetic Alphabet (IPA) representation of the phoneme.
@@ -588,7 +590,33 @@ PhonemicSequence = List[Phoneme]
     
 
 
+class SyntaxObject(SyntheticObject):
+    """A non-primitive Synthetic Object.
 
+    Attributes:
+        (see `SyntheticObject`)
+            
+    Methods:
+        (see `SyntheticObject`)
+
+    
+    """
+    
+    def __init__(self, marker: str, language):
+        super().__init__(marker, language)
+        
+        
+    @memoized_parameterless_method
+    def __repr__(self) -> str:
+        """Computes the string representation of the lexeme.
+
+        Returns:
+            The standard string representation of the lexeme.
+        """
+        
+        return(f'<SyntaxObject> {self.marker}')  
+
+SyntacticChain = List[SyntaxObject] 
 
 
 
@@ -1253,50 +1281,54 @@ class Language:
         
         
         # synthelect and Idiolect
-            
-        ## add `Constituents`, `Head` columns as objects
-        self.struct['synthelect']['Head'] = None
-        self.struct['synthelect']['Constituents'] = None
         
-        ## for all Morphemes, Syntactic Classes, Words, and Rules
-        for key, symphon in self.struct['synthelect']\
-            .query('IsPrimitive == 0')\
-            .iterrows(): 
+        # TODO: DEPRECATE
+            
+        # ## add `Constituents`, `Head` columns as objects
+        # self.struct['synthelect']['Head'] = None
+        # self.struct['synthelect']['Constituents'] = None
+        
+        
+        # ## for all Morphemes, Syntactic Classes, Words, and Rules
+        # for key, symphon in self.struct['synthelect']\
+            # .query('IsPrimitive == 0')\
+            # .iterrows(): 
    
  
-            head, constituents, syntactic_operation = None, None, None
+            # head, constituents, syntactic_operation = None, None, None
     
-            ## Morphemes / Words / Rules            
-            form = symphon['SyntaxRuleFormula']
-            if not pd.isna(form):
-                
-                marker = symphon['Marker']
-                
             
-           
-            ## Syntactic Classes
-            ## - requires special logic, as these dannot be specified by their own syntactic rule, and serve only as the antecedent or consequent of rules
-            elif symphon['IsPrototype']:
+            
+            # ## Morphemes / Words / Rules            
+            # form = symphon['SyntaxRuleFormula']
+            # if not pd.isna(form):
                 
-                marker = symphon['Marker']
-                syntactic_feature = self.define_syntactic_feature(marker)
-                
-                ## `Constituents`, `Head`
-                ## Note: The .at accessor avoids some internal checks that .loc performs, which avoids associated issues with tuple unpacking
-                self.struct['synthelect'].at[key, 'Head'] = syntactic_feature
-                self.struct['synthelect'].at[key, 'Constituents'] = syntactic_feature 
+                # marker = symphon['Marker']
 
-                ## `SyntaxRule`
-                self.struct['synthelect'].loc[key, 'SyntaxRule'] = SyntaxRule(marker=marker, 
-                    formula=f"{marker} -> {marker}", 
-                    constituents=syntactic_feature,
-                    head=syntactic_feature,
-                    operation=None
-                )
+            # ## Syntactic Classes
+            # ## - requires special logic, as these dannot be specified by their own syntactic rule, and serve only as the antecedent or consequent of rules
+            # elif symphon['IsPrototype']:
+                
+                # marker = symphon['Marker']
+                # syntactic_feature = self.get_syntactic_feature(marker)
+                
+                # ## `Constituents`, `Head`
+                # ## Note: The .at accessor avoids some internal checks that .loc performs, which avoids associated issues with tuple unpacking
+                
+                # self.struct['synthelect'].at[key, 'Head'] = syntactic_feature
+                # self.struct['synthelect'].at[key, 'Constituents'] = syntactic_feature 
+
+                # ## `SyntaxRule`
+                # self.struct['synthelect'].loc[key, 'SyntaxRule'] = SyntaxRule(marker=marker, 
+                    # formula=f"{marker} -> {marker}", 
+                    # constituents=syntactic_feature,
+                    # head=syntactic_feature,
+                    # operation=None
+                # )
                 
             
-            else:
-                raise ValueError(f"Invalid setup: non-primitive symphon specified without designation as Prototype {symphon['Marker']}")
+            # else:
+                # raise ValueError(f"Invalid setup: non-primitive symphon specified without designation as Prototype {symphon['Marker']}")
         
         
         
@@ -1320,7 +1352,7 @@ class Language:
         # Phonology
         self.phonology = self.struct['synthelect']\
             .query("IsPrimitive == 1")\
-            .drop(['IsPrimitive', 'IsWord', 'IsPrototype', 'GlossText', 'GlossMorphemic', 'SyntaxRuleFormula', 'Constituents', 'Head', 'SyntaxRule'], axis=1)
+            .drop(['IsPrimitive', 'IsWord', 'IsPrototype', 'GlossText', 'GlossMorphemic', 'SyntaxRuleFormula'], axis=1)
         
         # Alphabet
         # self.alphabet = Alphabet(data=features['Alphabet']) if 'Alphabet' in features.keys() else None
@@ -1380,7 +1412,7 @@ class Language:
     
     # LINGUISTIC OBJECT DEFINITION
     
-    def define_syntactic_feature(self, s: object):
+    def get_syntactic_feature(self, s: object):
         """Function to look up syntactic features with associated descriptor.
         
         Returns:
@@ -1390,7 +1422,7 @@ class Language:
             prototype_conditions = "IsPrototype == 1"
             return { SyntacticFeature(s, descriptor=self.struct['synthelect'].query(prototype_conditions).set_index('Marker').loc[s, 'Description']) }
         elif isinstance(s, set):
-            return set(flatten_list([list(self.define_syntactic_feature(phi)) for phi in s]))
+            return set(flatten_list([list(self.get_syntactic_feature(phi)) for phi in s]))
         else:
             raise ValueError("Input must be string or set!")
     
@@ -1415,7 +1447,7 @@ class Language:
             constituents = self.read_phonemes(antecedent) ## `Constituents`
             if re.search(r'\{.*\}', consequent): 
                 consequent = set(consequent[1:-1].split(', '))
-            head = self.define_syntactic_feature(consequent) ## `Head`
+            head = self.get_syntactic_feature(consequent) ## `Head`
             syntactic_operation = 'concat'
             
             
@@ -1430,8 +1462,8 @@ class Language:
                 a = antecedent
                 syntactic_operation = None   
                 
-                syntactic_feature_a = self.define_syntactic_feature(a)
-                syntactic_feature_c = self.define_syntactic_feature(c)
+                syntactic_feature_a = self.get_syntactic_feature(a)
+                syntactic_feature_c = self.get_syntactic_feature(c)
                 
 
                 ## `Constituents`, `Head`
@@ -1461,9 +1493,9 @@ class Language:
                     b = set(b[1:-1].split(', '))
         
 
-                syntactic_feature_a = self.define_syntactic_feature(a)
-                syntactic_feature_b = self.define_syntactic_feature(b)
-                syntactic_feature_c = self.define_syntactic_feature(c)
+                syntactic_feature_a = self.get_syntactic_feature(a)
+                syntactic_feature_b = self.get_syntactic_feature(b)
+                syntactic_feature_c = self.get_syntactic_feature(c)
                 
                 
                 constituents = (syntactic_feature_a, syntactic_feature_b)
@@ -1600,8 +1632,8 @@ class Language:
             A `Word` or `Morpheme` object understood in the language.
             
         Ex: 
-            eng = idio.load_builtin('eng')
-            eng.lex('man')
+            eng = idio.load_builtin('demo')
+            eng.get_lexeme('man')
             
             >>> <Word> man: /maen/ (`man`)
         
@@ -1670,7 +1702,7 @@ class Language:
                 pass
             else:
                 raise ValueError("Must specify some form of input.")
-        
+    
     
     def sound_out(self, _input: Letter) -> Utterance:
         """The standard phonetic pronunciation of a letter as it is understood in a given Language.

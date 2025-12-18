@@ -32,18 +32,18 @@ from utils.tools import memoized_parameterless_method, contains_subsequence, rep
 from anytree import Node, RenderTree
 from os import listdir, path
 from utils.logic import I, VAR_SEQ, Term, Formula, Model
+from nltk.sem.logic import *
 
 
-import utils.logic as logic
-import numpy as np
+# import utils.logic as logic
 import pandas as pd
 import re
-import copy
 import json
 import secrets
 import string
 import time
 import random
+
 
 
 # X-SAMPA / IPA Conversion
@@ -425,7 +425,7 @@ class Alphabet:
 
 # # # ===== SYNTACTIC OBJECTS ===== # # #
 
-class SyntacticFeature():
+class Feature():
     """A distinguishing feature of a syntactic object, corresponding to its role as a constituent in a syntactic tree structure.
 
     Attributes:
@@ -434,12 +434,13 @@ class SyntacticFeature():
     """   
     
     def __init__(self, marker: str, descriptor: str=None):
-        """Initializes a `SyntacticFeature` object.
+        """Initializes a `Feature` object.
 
         Parameters: (same as class attributes)
         """
         
-        self.marker = marker
+        # Use provided marker or generate a default like 'PhraseStructure_###'
+        self.marker = marker if marker is not None else f"PhraseStructure_{''.join(str(random.randint(0,9)) for _ in range(3))}"
         self.descriptor = descriptor
     
     @memoized_parameterless_method
@@ -450,10 +451,10 @@ class SyntacticFeature():
             The standard string representation of the syntactic feature.
         """
         
-        return(f'<SyntacticFeature> {self.marker}: {self.descriptor}') 
+        return(f'<Feature> {self.marker}') 
 
     def __eq__(self, other):
-        if isinstance(other, SyntacticFeature):
+        if isinstance(other, Feature):
             return (self.marker == other.marker and self.descriptor == other.descriptor)
         return False
         
@@ -461,7 +462,7 @@ class SyntacticFeature():
         return hash(self.marker)
         
 
-SyntacticFeatureSet = Set[SyntacticFeature] 
+FeatureSet = Set[Feature] 
 
 # TODO: .rules() -> gets all rules after setup complete
 class SyntheticObject:
@@ -479,7 +480,7 @@ class SyntheticObject:
         marker (`str`):                     Unique symbolic identifier for the syntactic object.
         language (`Language`):              The language-conditions under which the object is intuited.
         sign (`Sign`):                      The physical sign representing the object.
-        features (`SyntacticFeatureSet`):   Syntactic features pertaining to the object.
+        features (`FeatureSet`):   Syntactic features pertaining to the object.
             
     Methods:
         rules():                                Syntactic rules governing the utilization of the object.
@@ -546,7 +547,7 @@ class Phoneme(SyntheticObject):
         super().__init__(xsampa, language)
         self.xsampa = xsampa
         
-        syn = self.language.struct['synthelect']
+        syn = self.language.struct['mediolect']
         symphon = syn.set_index('Marker').loc['['+xsampa+']']
         rule_conditions = 'IsPrimitive == 0 & IsWord == 0 & IsPrototype == 0'
 
@@ -660,7 +661,7 @@ class Lexeme(SyntaxObject):
         
         self.grammar = GrammarRule(token, F=language.syntactic_rule(F), G=language.semantic_rule(G))
         self.phonemes = self.grammar.syntactic_rule.constituents       
-        self.features = self.grammar.syntactic_rule.head
+        self.features = {self.grammar.syntactic_rule.head}
         
         self.sign = Sign(f'"{token}"')
         
@@ -706,7 +707,7 @@ class Morpheme(Lexeme):
         
         # gloss strings
         syntax_rule_name = L.SyntaxRuleName
-        syn = self.language.struct['synthelect']
+        syn = self.language.struct['mediolect']
         self.gloss_text = syn.set_index('Marker').loc[syntax_rule_name, 'GlossText']
         
         gloss = syn.set_index('Marker').loc[syntax_rule_name, 'GlossMorphemic']
@@ -762,7 +763,7 @@ class Word(Lexeme):
         
         # gloss strings
         syntax_rule_name = L.SyntaxRuleName
-        syn = self.language.struct['synthelect']
+        syn = self.language.struct['mediolect']
         self.gloss_text = '-'.join(s.gloss_text for s in lexemes)
         self.gloss_morphemic = '-'.join(s.gloss_morphemic for s in lexemes)
   
@@ -773,7 +774,7 @@ class Word(Lexeme):
             The standard string representation of the word.
 
         """        
-        return(f"<Word> {self.token} (/{self.transcribe()}/): `{self.gloss_morphemic}`") 
+        return(f"<Word> {self.token}") 
         
         
 
@@ -792,11 +793,21 @@ class PhraseStructure(SyntaxObject):
         struct (`dict`)                     Hierarchically-ordered structure of syntactic objects
     """
     
-    def __init__(self, s1: SyntaxObject, s2: SyntaxObject, head_features: SyntacticFeatureSet, syntactic_operation: str, marker: str=None):
+    def __init__(self, s1: SyntaxObject, s2: SyntaxObject, head_features: FeatureSet, marker: str=None):
         
+        """
+        Parameters:
+            s1: First (left) constituent syntax object.
+            s2: Second (right) constituent syntax object.
+            head_features: Feature set for the head of this structure.
+            syntactic_operation: Combination mode, e.g., 'iso' (space-joined) or 'agg' (concatenated).
+            marker: Optional label for the resulting phrase structure.
+        """
+
         # initialize based on `SyntaxObject` constructor
+        lexemes = [s1, s2]
         assert is_lexemic_sequence(lexemes)
-        assert len(set(x.language for x in [s1, s2])) == 1 ## ensure all constituents are syntactic objects of the same language
+        assert len(set(x.language for x in lexemes)) == 1 ## ensure all constituents are syntactic objects of the same language
         
         self.marker = marker
         self.language = s1.language
@@ -806,15 +817,13 @@ class PhraseStructure(SyntaxObject):
         self.constituents = (s1, s2)
         
         # TODO: make iso, agg, agg1, agg2, etc. into functions taking strings as args and resulting in the proper full words. Think about how to handle phonotactic rules i.e. /k/ + /z/ -> /ks/
-        # sign
-        if syntactic_operation == 'iso':
-            self.sign = s1.sign + ' ' + s2.sign
-        elif syntactic_operation == 'agg':
-            self.sign = s1.sign + s2.sign
-        else:
-            raise ValueError(f"Invalid syntactic operation type specified: {syntactic_operation}")
-        
-        self.token = token
+        # # sign
+        # if syntactic_operation == 'iso':
+        #     self.sign = s1.sign + ' ' + s2.sign
+        # elif syntactic_operation == 'agg':
+        #     self.sign = s1.sign + s2.sign
+        # else:
+        #     raise ValueError(f"Invalid syntactic operation type specified: {syntactic_operation}")
         
         # phonemes        
         self.phonemes = s1.phonemes + s2.phonemes
@@ -927,7 +936,7 @@ class PhraseStructure(SyntaxObject):
 # TODO: Has a truth-valuation in a Dynamic Semantic Model
 # TODO: Has a PhraseStructure 
 # TODO: Has a logical formula  
-# TODO: is_grammatical() = do the constituent syntactic objects form a PhraseStructure with "S" (or other designator as specified) as its head SyntacticFeature?
+# TODO: is_grammatical() = do the constituent syntactic objects form a PhraseStructure with "S" (or other designator as specified) as its head Feature?
 class Sentence(SyntaxObject):
     """A sign conveying a complete thought in a given language.
 
@@ -1041,7 +1050,7 @@ class SemanticRule(Rule):
             The standard string representation of the semantic rule.
         """
         
-        return(f"<SemanticRule> {logic.convert_greeks(self.exp.replace(': ',' . ').replace('lambda ', 'lambda'))}")
+        return(f"<SemanticRule> {self.exp}")
 
     def apply(self, seq: SyntacticChain):
         """Performs the semantic manifestation of the merge-operation
@@ -1080,7 +1089,7 @@ class SyntaxRule(Rule):
         merge():                        Applies the syntactic rule upon its constituents.
     """
 
-    def __init__(self, marker: str, formula: str, constituents: tuple, head: SyntacticFeature, operation: str):
+    def __init__(self, marker: str, formula: str, constituents: tuple, head: Feature, operation: str):
         """Initializes a `SyntaxRule` object from specified input parameters.
 
         Parameters:
@@ -1122,7 +1131,7 @@ class SyntaxRule(Rule):
 
 
     # F := ^a ^b . MERGE(a, b)
-    def apply(self, seq: SyntacticChain, strict: bool=False) -> SyntaxObject: 
+    def apply(self, seq: SyntacticChain, marker: str = None, strict: bool=False) -> SyntaxObject: 
         """Performs the syntactic component of the linguistic merge-operation.
 
         Returns:
@@ -1141,10 +1150,10 @@ class SyntaxRule(Rule):
         xi_2 = {self.constituents[1]}
         
         ## check that the pair of syntactic objects meets the rule criteria
-        if len(set(s1.features).intersection(xi_1)) > 0 and len(set(s2.features).intersection(xi_2)) > 0:
+        if len(set(s1.features).intersection(set(xi_1))) > 0 and len(set(s2.features).intersection(set(xi_2))) > 0:
             
             ## TODO: account for syntactic rules with multi-feature constituents (?)
-            return PhraseStructure(s1, s2, {self.head}, self.operation)
+            return PhraseStructure(s1, s2, {self.head}, marker=marker)
             
         else:
             if strict: # if `strict` is set to `True`, raise an error
@@ -1179,6 +1188,8 @@ class SyntaxRule(Rule):
             if i < len(input_list) - 1:
                 s1 = input_list[i]
                 s2 = input_list[i + 1]
+                #debug
+                print(s1.features, s2.features)
                 if left in s1.features and right in s2.features:
                     
                     ## replace the two syntactic objects with a new phrase structure having the rule consequent head feature
@@ -1278,70 +1289,10 @@ class Language:
         # # PRIMARY STRUCTS
         self.struct = struct
         
-        
-        
-        # synthelect and Idiolect
-        
-        # TODO: DEPRECATE
-            
-        # ## add `Constituents`, `Head` columns as objects
-        # self.struct['synthelect']['Head'] = None
-        # self.struct['synthelect']['Constituents'] = None
-        
-        
-        # ## for all Morphemes, Syntactic Classes, Words, and Rules
-        # for key, symphon in self.struct['synthelect']\
-            # .query('IsPrimitive == 0')\
-            # .iterrows(): 
-   
- 
-            # head, constituents, syntactic_operation = None, None, None
-    
-            
-            
-            # ## Morphemes / Words / Rules            
-            # form = symphon['SyntaxRuleFormula']
-            # if not pd.isna(form):
-                
-                # marker = symphon['Marker']
-
-            # ## Syntactic Classes
-            # ## - requires special logic, as these dannot be specified by their own syntactic rule, and serve only as the antecedent or consequent of rules
-            # elif symphon['IsPrototype']:
-                
-                # marker = symphon['Marker']
-                # syntactic_feature = self.get_syntactic_feature(marker)
-                
-                # ## `Constituents`, `Head`
-                # ## Note: The .at accessor avoids some internal checks that .loc performs, which avoids associated issues with tuple unpacking
-                
-                # self.struct['synthelect'].at[key, 'Head'] = syntactic_feature
-                # self.struct['synthelect'].at[key, 'Constituents'] = syntactic_feature 
-
-                # ## `SyntaxRule`
-                # self.struct['synthelect'].loc[key, 'SyntaxRule'] = SyntaxRule(marker=marker, 
-                    # formula=f"{marker} -> {marker}", 
-                    # constituents=syntactic_feature,
-                    # head=syntactic_feature,
-                    # operation=None
-                # )
-                
-            
-            # else:
-                # raise ValueError(f"Invalid setup: non-primitive symphon specified without designation as Prototype {symphon['Marker']}")
-        
-        
-        
         ## post-process        
-        for construct in ('synthelect', 'idiolect'):
+        for construct in ('mediolect', 'idiolect','grammar'):
             self.struct[construct] = self.struct[construct][list(schema[construct].keys())]
 
-        
-        
-        
-        ## post-process
-        self.struct['grammar'] = self.struct['grammar'][list(schema['grammar'].keys())]
-        
         
         
 
@@ -1350,7 +1301,7 @@ class Language:
         # # ___ SUPERSTRUCTURAL DATA ___
         
         # Phonology
-        self.phonology = self.struct['synthelect']\
+        self.phonology = self.struct['mediolect']\
             .query("IsPrimitive == 1")\
             .drop(['IsPrimitive', 'IsWord', 'IsPrototype', 'GlossText', 'GlossMorphemic', 'SyntaxRuleFormula'], axis=1)
         
@@ -1360,19 +1311,19 @@ class Language:
         # Lexicon
         self.lexicon = self.struct['grammar'][['Marker','SyntaxRuleName','SemanticRuleName']]\
             .rename(columns={'Marker':'Token'})\
-            .merge(self.struct['synthelect'], how='left', left_on='SyntaxRuleName', right_on='Marker')\
+            .merge(self.struct['mediolect'], how='left', left_on='SyntaxRuleName', right_on='Marker')\
             .drop(['Marker','IsPrimitive', 'IsPrototype','Description','Comments'], axis=1)\
             .merge(self.struct['idiolect'][['Marker','SemanticRuleFormula']], how='left', left_on='SemanticRuleName', right_on='Marker')\
             .drop(['Marker'], axis=1)
 
         
         # Morphology       
-        self.morphology = self.struct['synthelect']\
+        self.morphology = self.struct['mediolect']\
             .query("IsPrototype == 1")\
             .drop(['IsPrimitive', 'IsWord', 'IsPrototype'], axis=1)
         
         # Syntax       
-        self.syntax = self.struct['synthelect']\
+        self.syntax = self.struct['mediolect']\
             .query("IsPrimitive == 0 & IsPrototype == 0 & IsPrototype == 0")\
             .drop([ 'IsPrimitive', 'IsWord', 'IsPrototype', 'GlossText', 'GlossMorphemic', 'Description', 'Comments'], axis=1)
         
@@ -1418,9 +1369,11 @@ class Language:
         Returns:
             Set of syntactic features.
         """
+        ## Simple lookup of feature codes
         if isinstance(s, str):
             prototype_conditions = "IsPrototype == 1"
-            return { SyntacticFeature(s, descriptor=self.struct['synthelect'].query(prototype_conditions).set_index('Marker').loc[s, 'Description']) }
+            return Feature(s, descriptor=self.struct['mediolect'].query(prototype_conditions).set_index('Marker').loc[s, 'Description'])
+        ## ???
         elif isinstance(s, set):
             return set(flatten_list([list(self.get_syntactic_feature(phi)) for phi in s]))
         else:
@@ -1540,7 +1493,7 @@ class Language:
         if is_phonetic(text):
             
             text = text[1:-1]
-            possible_phoneme_strings = [t[1:-1] for t in self.struct['synthelect'].query("IsPrimitive == 1").Marker.values]
+            possible_phoneme_strings = [t[1:-1] for t in self.struct['mediolect'].query("IsPrimitive == 1").Marker.values]
             n_graphs = [t for t in possible_phoneme_strings if len(t) > 1]
             
             symbols = handle_n_graphs(text, n_graphs)
@@ -1594,7 +1547,7 @@ class Language:
         return self.struct['grammar'].set_index('Tag').loc[id, 'GrammarRule']
     
     def syntactic_rule(self, id: str) -> SyntaxRule:
-        """Grabs a rule from the 'synthelect' struct based on its unique lookup name, i.e. F0, F1, etc.
+        """Grabs a rule from the 'mediolect' struct based on its unique lookup name, i.e. F0, F1, etc.
         
         Returns:
             `SyntaxRule` object.
@@ -1603,7 +1556,7 @@ class Language:
             >>> <SyntaxRule> Det CN -> NP
         
         """
-        formula = self.struct['synthelect'].set_index('Marker').loc[id, 'SyntaxRuleFormula']
+        formula = self.struct['mediolect'].set_index('Marker').loc[id, 'SyntaxRuleFormula']
         
         return self.parse_syntactic_rule(id, formula)
         
@@ -1624,7 +1577,7 @@ class Language:
     def get_lexeme(self, token: str=None, gloss: str=None, phonemic: str=None) -> object:
         """Accesses the lexicon of a given language. Instantiates a `Word` or `Morpheme` object based on some input as specified in lexicon.csv, i.e.
         
-            token:      String identifier for the word, i.e. its standard spelling
+            token:      Standard identifier for the word consisting of a string of alphanumeric characters 
             gloss:      Morphological gloss following Leipzig convention
             phonemic:   Phonemic sequence of the word's pronunciation in X-SAMPA
         
@@ -1635,7 +1588,7 @@ class Language:
             eng = idio.load_builtin('demo')
             eng.get_lexeme('man')
             
-            >>> <Word> man: /maen/ (`man`)
+            >>> <Word> man
         
         """
         
@@ -2301,16 +2254,21 @@ def parse_semantic_formula(symbolic: str, varindex: int = 0) -> object:
     return symbolic, logical
   
   
-def load(path: str, name: str='Unnamed') -> Language:
-    """Loads an `Language` corresponding to a semantic model defined by a JSON file.
+def load(path: str, name: str='English (Demo)') -> Language:
+    """Loads a `Language` corresponding to a semantic model defined by a JSON file.
     
-    Expected Configuration Files:
-    
-        phonology.csv*      The system of phonemes in the language.
-        grammar.csv*        The system of syntactic-semantic update-rule correspondences in the language.
-        syntax.csv*         
-        lexicon.csv*
-        alphabet.csv
+    Expected configuration files:
+
+        idiolect.csv        The set of private objects associated with language-use.
+        mediolect.csv       The set of public objects common to a language-community.
+        grammar.csv         The system of association of idiolectic and mediolectic rules constituting a language.
+
+    Produces the following tables:
+        phonology.csv       The system of phonemes in the language.
+        grammar.csv         The system of syntactic-semantic update-rule correspondences in the language.
+        syntax.csv          Phrase/feature patterns for clauses and phrases.
+        lexicon.csv         Lexical entries (lemmas/morphemes) with POS/gloss/pronunciation.
+        alphabet.csv        Orthography/phoneme mapping with Unicode forms.
         
     * = Required
         
@@ -2325,18 +2283,19 @@ def load(path: str, name: str='Unnamed') -> Language:
     # print(dir)
     
     # check all necessary components present
-    assert 'synthelect.csv' in dir
+    assert 'mediolect.csv' in dir
     assert 'idiolect.csv' in dir
     assert 'grammar.csv' in dir
     
     # load datasets
-    synthelect = pd.read_csv(f'{path}/struct/synthelect.csv').reset_index(names='_symphonDID')
-    idiolect = pd.read_csv(f'{path}/struct/idiolect.csv').reset_index(names='_logonDID')
+    mediolect = pd.read_csv(f'{path}/struct/mediolect.csv').reset_index(names='_publicDID')
+    idiolect = pd.read_csv(f'{path}/struct/idiolect.csv').reset_index(names='_privateDID')
     grammar = pd.read_csv(f'{path}/struct/grammar.csv').reset_index(names='_grammarDID')
+
    
     # instantiate and return `Language` object
     return Language({
-        'synthelect':      synthelect,
+        'mediolect':    mediolect,
         'idiolect':     idiolect,
         'grammar':      grammar
     }, name=name)

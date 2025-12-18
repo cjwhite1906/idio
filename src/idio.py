@@ -465,7 +465,7 @@ class Feature():
 FeatureSet = Set[Feature] 
 
 # TODO: .rules() -> gets all rules after setup complete
-class SyntheticObject:
+class PublicObject:
     """An idealized object which is understood to play a role in some syntactic schema. This includes `Phoneme`, `Lexeme` (`Morpheme`/`Word`), `PhraseStructure`, and `Sentence` objects. Defined by a triple of objects:
     
         < S, K, F >
@@ -489,7 +489,7 @@ class SyntheticObject:
     """
     
     def __init__(self, marker: str, language):
-        """Initializes a `SyntheticObject`. Takes an instance of `Language` as a dependency.
+        """Initializes a `PublicObject`. Takes an instance of `Language` as a dependency.
 
         Parameters:
             marker: String symbolic marker for the syntactic object.
@@ -510,7 +510,7 @@ class SyntheticObject:
             The standard string representation of the lexeme.
         """
         
-        return(f'<SyntheticObject> {self.marker}')  
+        return(f'<PublicObject> {self.marker}')  
 
 
 
@@ -521,13 +521,13 @@ class SyntheticObject:
 
 # # # ===== PHONOLOGY ===== # # #
 
-class Phoneme(SyntheticObject):
+class Phoneme(PublicObject):
     """The vocal conveyor of a single unit of qualitative-semantic meaning, affording the speakers of a language a 
     certain use-value in context.
 
     Attributes:
     
-        **See `SyntheticObject`.
+        **See `PublicObject`.
         
         xsampa (`str`):     Extended Speech Assessment Methods Phonetic Alphabet (X-SAMPA) representation of the phoneme.
         ipa (`str):         International Phonetic Alphabet (IPA) representation of the phoneme.
@@ -591,14 +591,14 @@ PhonemicSequence = List[Phoneme]
     
 
 
-class SyntaxObject(SyntheticObject):
+class SyntaxObject(PublicObject):
     """A non-primitive Synthetic Object.
 
     Attributes:
-        (see `SyntheticObject`)
+        (see `PublicObject`)
             
     Methods:
-        (see `SyntheticObject`)
+        (see `PublicObject`)
 
     
     """
@@ -660,10 +660,14 @@ class Lexeme(SyntaxObject):
         G = L.SemanticRuleName
         
         self.grammar = GrammarRule(token, F=language.syntactic_rule(F), G=language.semantic_rule(G))
-        self.phonemes = self.grammar.syntactic_rule.constituents       
-        self.features = {self.grammar.syntactic_rule.head}
-        
-        self.sign = Sign(f'"{token}"')
+        self.phonemes = self.grammar.syntactic_rule.constituents   
+  
+        # preserve an existing set (i.e. if a Word binds multiple features) and only wrap head 
+        # when needed 
+        head = self.grammar.syntactic_rule.head
+        self.features = head if isinstance(head, set) else {head}
+
+        self.meaning = self.grammar.semantic_rule.expression
         
     
     
@@ -721,7 +725,7 @@ class Morpheme(Lexeme):
             The standard string representation of the word.
         """
         
-        return(f"<Morpheme> `{self.gloss_morphemic}`: /{self.transcribe()}/") 
+        return(f"<Morpheme> `{self.gloss_morphemic}`") 
         
 
 MorphemicSequence = Tuple[Morpheme]  
@@ -762,11 +766,9 @@ class Word(Lexeme):
         L = gram.loc[token]
         
         # gloss strings
-        syntax_rule_name = L.SyntaxRuleName
-        syn = self.language.struct['mediolect']
         self.gloss_text = '-'.join(s.gloss_text for s in lexemes)
         self.gloss_morphemic = '-'.join(s.gloss_morphemic for s in lexemes)
-  
+
     def __repr__(self) -> str:
         """Gives string representation of the word.
 
@@ -809,9 +811,10 @@ class PhraseStructure(SyntaxObject):
         assert is_lexemic_sequence(lexemes)
         assert len(set(x.language for x in lexemes)) == 1 ## ensure all constituents are syntactic objects of the same language
         
-        self.marker = marker
+        # Use provided marker or generate a default like 'PhraseStructure_###'
+        self.token = marker if marker is not None else f"PS_#{ + random_string()}"        
         self.language = s1.language
-        
+
         self.features = head_features 
         
         self.constituents = (s1, s2)
@@ -841,7 +844,7 @@ class PhraseStructure(SyntaxObject):
         
         # # quick-reference struct for analytic levels
         self.strata = {
-            'signs': (self.sign, s1.sign, s2.sign),
+            'signs': (self.token, s1.sign, s2.sign),
             'features': (self.features, s1.features, s2.features)
         }
         
@@ -856,7 +859,7 @@ class PhraseStructure(SyntaxObject):
             The standard string representation of the Phrase Structure.
         """
         
-        return(f'<PhraseStructure> {self.marker} {{{"".join([phi.marker for phi in self.features])}}}') 
+        return(f'<PhraseStructure> {self.token}') 
         
         
     # def compose(self, s1: SyntaxObject, s2: SyntaxObject, features: str, operation: str):
@@ -1021,26 +1024,34 @@ class SyntacticMergeError(Exception):
     pass
     
 
+_SEMANTIC_RULE_VAR_INDEX = 0
+
 class SemanticRule(Rule):
-    """A mapping from some carrying-out of a syntactic operation (alpha) upon a symbolic expression representable by a sign or signs allowable in the language to a semantic operation (beta) defined by the context-dependent interpretation of alpha upon some expression of qualitative-semantic meaning, and thereby effecting an update on an information-state.
+    """A lambda-function describing the application of one expression on another.
 
     Attributes:
-        tag (`str`):                    Unique identifier for the rule.
-        formula (`str`):                Specifies the order of application of the logic-functional operation to be carried out.
+        marker (`str`):                    Unique identifier for the rule.
+        expression (`str`):                Specifies the order of application of the logic-functional operation to be carried out.
         
     Methods:
         apply():                        Applies the rule upon some specified inputs.
     """
     
-    def __init__(self, tag: str, expression: str):
+    def __init__(self, marker: str, expression: str):
         """Initializes a `SemanticRule` object from specified input parameters.
 
         Parameters:
             tag:        Code specifying the shorthand name of the rule
             formula:    {'f1 f2', 'f2 f1'}, default 'f1 f2', this is the order in which the logical functions associated with the individual elements are applied, one upon the other, with respect to the order in which they appear syntactically within the phrase
         """
-        self.tag = tag
-        self.exp = expression
+        self.marker = marker
+
+        # replace x0/y0/z0 with xN/yN/zN, where N increments each time a SemanticRule 
+        # is created. This uses a module-level counter to keep a running in-memory count
+        global _SEMANTIC_RULE_VAR_INDEX
+        _SEMANTIC_RULE_VAR_INDEX += 1
+        expression = re.sub(r'([xyz])0', lambda m: f"{m.group(1)}{_SEMANTIC_RULE_VAR_INDEX}", expression)
+        self.expression = Expression.fromstring(expression)
         
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -1050,7 +1061,7 @@ class SemanticRule(Rule):
             The standard string representation of the semantic rule.
         """
         
-        return(f"<SemanticRule> {self.exp}")
+        return(f"<SemanticRule> {self.expression}")
 
     def apply(self, seq: SyntacticChain):
         """Performs the semantic manifestation of the merge-operation
@@ -1058,18 +1069,17 @@ class SemanticRule(Rule):
         Returns:
             A python object corresponding to the resultant logical expression.
         """
-           
-        ## primitive semantic rules
-        G0 = lambda x: lambda y: lambda z: x(y)(z)
-        G1 = lambda x: lambda y: lambda z: x(z)(y)
-        
+                  
         if len(seq) == 2:
             a, b = seq
         else:
             raise SemanticMergeError("Must specify a sequence of length 2")
                
-        return eval(self.exp)(a.semantic_logic)(b.semantic_logic)
+        return ApplicationExpression(ApplicationExpression(self.expression, a.meaning), b.meaning).simplify()
 
+
+G0 = SemanticRule(marker='G0', expression='\A B . A(B)')
+G1 = SemanticRule(marker='G1', expression='\A B . B(A)')
 
 
 ## TODO: merge() = S1 S2 --> S3 (Understands juxtapose() versus agglutinate() depending on 'A B -> C' versus 'A + B -> C'. Also reads and understands specific morphological/lexical class based on content in square brackets, i.e. 'A[P]' means 'A such that A is a pronoun'
@@ -1125,12 +1135,7 @@ class SyntaxRule(Rule):
         return(f"<SyntaxRule> {self.formula}")
         
         
-        
-        
-        
 
-
-    # F := ^a ^b . MERGE(a, b)
     def apply(self, seq: SyntacticChain, marker: str = None, strict: bool=False) -> SyntaxObject: 
         """Performs the syntactic component of the linguistic merge-operation.
 
@@ -1150,7 +1155,8 @@ class SyntaxRule(Rule):
         xi_2 = {self.constituents[1]}
         
         ## check that the pair of syntactic objects meets the rule criteria
-        if len(set(s1.features).intersection(set(xi_1))) > 0 and len(set(s2.features).intersection(set(xi_2))) > 0:
+        ## i.e. if ALL of the required features (xi_1, xi_2) are contained in the features of alpha and beta, respectively
+        if len(set(s1.features).intersection(set(xi_1))) == len(xi_1) and len(set(s2.features).intersection(set(xi_2))) == len(xi_1):
             
             ## TODO: account for syntactic rules with multi-feature constituents (?)
             return PhraseStructure(s1, s2, {self.head}, marker=marker)
@@ -1203,8 +1209,8 @@ class SyntaxRule(Rule):
 
 
 class GrammarRule(Rule):
-    def __init__(self, tag: str, F: SyntaxRule, G: SemanticRule):
-        self.tag = id
+    def __init__(self, marker: str, F: SyntaxRule, G: SemanticRule):
+        self.marker = marker
         self.syntactic_rule = F
         self.semantic_rule = G
         
@@ -1217,12 +1223,32 @@ class GrammarRule(Rule):
         """
         return(f'<GrammarRule> ({self.syntactic_rule.__repr__()}  :  {self.semantic_rule.__repr__()})')
     
-    # F : G
-    def apply(self, seq: SyntacticChain): 
-        """Carries out both aspects of the linguistic merge-operation.
+    def merge(self, seq: SyntacticChain): 
+        """Carries out both aspects of the linguistic merge-operation. The merge operation as 
+        described by Chomsky is a binary operation that takes two syntactic objects (which can be 
+        words or already-built structures) and combines them into a new, hierarchically structured 
+        unit. The output is a set containing the two merged elements.
 
+            Input: Two syntactic objects (α and β).
+            Output: A new object K = {α, β}.
+            Label: One of the elements (α or β) typically projects its label to K, determining 
+            the syntactic category of the new unit (e.g., a Verb Phrase (VP) or a Noun Phrase (NP)).
+
+        `idio` conceives of the merge operation as necessarily the associate of a grammar-rule, where
+        the product is a phrase structure (containing the two merged elements) posessing a head with 
+        a single syntactic feature.
+
+        There are two aspects of the operation, one public (F) and one private (G), each coinciding 
+        with one another.
+
+            F : G
+        
         Returns:
             A syntactic phrase structure and logical expression.
+
+        References:
+            Chomsky (1995) "The Minimalist Program"
+            Chomsky (2000) "Minimalist Inquiries: The Framework"
         """
         return self.syntactic_rule.apply(seq), self.semantic_rule.apply(seq)
         
@@ -1373,9 +1399,9 @@ class Language:
         if isinstance(s, str):
             prototype_conditions = "IsPrototype == 1"
             return Feature(s, descriptor=self.struct['mediolect'].query(prototype_conditions).set_index('Marker').loc[s, 'Description'])
-        ## ???
+        ## Look up multiple feature codes as in a set
         elif isinstance(s, set):
-            return set(flatten_list([list(self.get_syntactic_feature(phi)) for phi in s]))
+            return set([self.get_syntactic_feature(phi) for phi in s])
         else:
             raise ValueError("Input must be string or set!")
     
@@ -1392,6 +1418,7 @@ class Language:
         ## if unspecified, assign a random marker name by default
         if not marker:
             marker = 'F_#' + random_string()
+        
         
         antecedent, consequent = form.split(' -> ')
             
@@ -1544,7 +1571,13 @@ class Language:
             >>> <GrammarRule> F0 : G0
         
         """
-        return self.struct['grammar'].set_index('Tag').loc[id, 'GrammarRule']
+        syntactic_rule_name = self.struct['grammar'].set_index('Marker').loc[id, 'SyntaxRuleName']
+        semantic_rule_name = self.struct['grammar'].set_index('Marker').loc[id, 'SemanticRuleName']
+
+        F = self.syntactic_rule(syntactic_rule_name)
+        G = eval(semantic_rule_name) ## either G0 or G1
+
+        return GrammarRule(id, F, G)
     
     def syntactic_rule(self, id: str) -> SyntaxRule:
         """Grabs a rule from the 'mediolect' struct based on its unique lookup name, i.e. F0, F1, etc.

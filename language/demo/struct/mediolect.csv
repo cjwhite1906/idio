@@ -55,6 +55,7 @@
 [?],1,0,0,,,,glottal stop,"Cockney English bottle [""bQ?o]"
 #a,0,1,0,a,INDEF,[@] -> Det,,
 #man,0,1,0,man,,[m{n] -> CN,,
+#men,0,1,0,men,,"[mEn] -> {CN, Pl}",,
 #dog,0,1,0,dog,,[dOg] -> CN,,
 #Cam,0,1,0,Cameron,,[k{mr\@n] -> PN,,
 #walk,0,1,0,walk,,[wOk] -> V,,

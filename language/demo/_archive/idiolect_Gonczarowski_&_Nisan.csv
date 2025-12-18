@@ -1,0 +1,9 @@
+﻿Marker,IsPrimitive,SemanticRuleFormula,Description,Comments
+^INDEF,1,"lambda zeta: (lambda phi: Formula('E', __var__, Formula('&', zeta(__var__), phi(__var__))))",Indefinite article,
+^man,1,"lambda x: Formula('_man', [Term(x)])",,
+^dog,1,"lambda x: Formula('_dog', [Term(x)])",,
+^Cam,1,Term('c'),,
+^Poss,1,"lambda x: lambda y: Formula('R', [Term(x), Term(y)])",Possessive suffix,R stands for some relation in general
+^QUANT,0,lambda x: lambda y: G0(G_CN),,
+^CN,1,lambda P: lambda x: P(x),,
+^walks,1,"lambda x: Formula('_walks', [Term(x)])",,

@@ -1,0 +1,6 @@
+anytree
+phonetic_manipulation
+numpy
+pandas
+matplotlib
+ipython

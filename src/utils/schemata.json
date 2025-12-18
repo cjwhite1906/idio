@@ -1,6 +1,6 @@
 {
-	"synthelect": {
-		"_symphonDID":					"int", 
+	"mediolect": {
+		"_publicDID":					"int", 
 		"Marker":						"str", 
 		"IsPrimitive":					"int",
 		"IsWord":						"int",
@@ -13,7 +13,7 @@
 	},
 	
 	"idiolect": {
-		"_logonDID":					"int", 
+		"_privateDID":					"int", 
 		"Marker":						"str", 
 		"IsPrimitive":					"int",
 		"SemanticRuleFormula":			"str",

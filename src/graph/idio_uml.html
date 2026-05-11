@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>idio.py — Class Hierarchy</title>
+  <script src="https://unpkg.com/cytoscape@3.26.0/dist/cytoscape.min.js"></script>
+  <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
+  <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: #ffffff; overflow: hidden; }
+    #header {
+      position: absolute; top: 0; left: 0; right: 0;
+      padding: 12px 20px;
+      background: #f6f8fa;
+      border-bottom: 1px solid #d0d7de;
+      display: flex; align-items: baseline; gap: 16px;
+      z-index: 10;
+    }
+    #header h1 { color: #6d28d9; font: 600 15px/1 'Segoe UI', sans-serif; }
+    #header p  { color: #57606a; font: 12px/1 'Segoe UI', sans-serif; }
+    #legend {
+      position: absolute; bottom: 16px; left: 16px;
+      background: #f6f8fa; border: 1px solid #d0d7de;
+      border-radius: 8px; padding: 10px 14px;
+      display: flex; flex-direction: column; gap: 7px;
+      z-index: 10;
+    }
+    .leg { display: flex; align-items: center; gap: 8px; font: 11px/1 'Segoe UI', sans-serif; color: #57606a; }
+    .leg-line { width: 28px; height: 2px; }
+    .leg-line.solid  { background: #7c3aed; }
+    .leg-line.dashed { background: repeating-linear-gradient(90deg,#2563eb 0 5px,transparent 5px 9px); }
+    #cy { position: absolute; top: 44px; bottom: 0; left: 0; right: 0; }
+    #tip { position: absolute; top: 56px; right: 12px; background: #f6f8fa;
+           border: 1px solid #d0d7de; border-radius: 6px; padding: 8px 12px;
+           font: 11px/1.6 'Segoe UI', sans-serif; color: #57606a; z-index: 10; }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h1>idio.py — Class Hierarchy</h1>
+    <p>Scroll to zoom · Drag to pan · Click a node to highlight its lineage</p>
+  </div>
+  <div id="tip">Scroll to zoom · Drag canvas to pan</div>
+  <div id="legend">
+    <div class="leg"><div class="leg-line solid"></div>Inheritance</div>
+    <div class="leg"><div class="leg-line dashed"></div>Association</div>
+  </div>
+  <div id="cy"></div>
+
+<script>
+cytoscape.use(cytoscapeDagre);
+
+/* ── colour palette per layer ─────────────────────────────────────────── */
+const C = {
+  semiotics : { bg:'#ede9fe', border:'#7c3aed', text:'#3b0764' },
+  ortho     : { bg:'#dbeafe', border:'#2563eb', text:'#1e3a8a' },
+  feature   : { bg:'#dcfce7', border:'#16a34a', text:'#14532d' },
+  phonology : { bg:'#e0f2fe', border:'#0ea5e9', text:'#0c4a6e' },
+  syntax    : { bg:'#cffafe', border:'#0891b2', text:'#164e63' },
+  rules     : { bg:'#ffedd5', border:'#ea580c', text:'#7c2d12' },
+  exception : { bg:'#fee2e2', border:'#dc2626', text:'#7f1d1d' },
+  language  : { bg:'#fef9c3', border:'#ca8a04', text:'#713f12' },
+  discourse : { bg:'#e0e7ff', border:'#6366f1', text:'#1e1b4b' },
+};
+
+function node(id, layer, attrs = '', methods = '') {
+  return {
+    data: {
+      id, layer,
+      label: id,
+      attrs: attrs   ? attrs.split('|')   : [],
+      methods: methods ? methods.split('|') : [],
+    }
+  };
+}
+
+const elements = {
+  nodes: [
+    /* Semiotics */
+    node('Sign',           'semiotics', '_id: str|_qualisign: str',    '__repr__()'),
+    node('Letter',         'ortho',     'token: str|upper: str|lower: str|phonemic: str',
+                                        'is_digraph()|is_trigraph()|is_nonstandard()'),
+    node('Alphabet',       'ortho',     'letters: SymbolicInventory',  'get(ref)|show()|spell(input)'),
+    /* Feature */
+    node('Feature',        'feature',   'marker: str|descriptor: str', '__eq__()|__hash__()'),
+    /* Base */
+    node('PublicObject',   'syntax',    'marker: str|sign: Sign|features: FeatureSet', ''),
+    /* Phonology */
+    node('SpeechAct',      'phonology', '_id: str',                    '__repr__()'),
+    node('Phoneme',        'phonology', 'xsampa: str|ipa: str|features: FeatureSet',
+                                        'is_consonant()|is_vowel()'),
+    /* Syntax objects */
+    node('SyntacticObject',   'syntax',    'marker: str', '__repr__()'),
+    node('Lexeme',         'syntax',    'token: str',  'transcribe(transcription)'),
+    node('Morpheme',       'syntax',    'token: str',  '__repr__()'),
+    node('Word',           'syntax',    'morphemes: MorphemicSequence', '__repr__()'),
+    node('PhraseStructure','syntax',    'constituents: tuple|features: FeatureSet|chain: SyntacticChain|strata: dict',
+                                        'show_tree(level)'),
+    node('Sentence',         'syntax',    'syntactic_chain: SyntacticChain|phrase_structure: PhraseStructure', '__repr__()'),
+    node('SentenceFragment', 'syntax',    'syntactic_chain: SyntacticChain|phrase_structure: PhraseStructure', '__repr__()'),
+    /* Rules */
+    node('SemanticRule',   'rules',     'marker: str|expression: Expression', 'apply(seq)'),
+    node('SyntaxRule',     'rules',     'marker: str|operation: str|constituents: tuple|head: Feature|formula: str',
+                                        'apply(seq, marker, strict)|integrate(seq)'),
+    node('Rule',    'rules',     'marker: str|syntactic_rule: SyntaxRule|semantic_rule: SemanticRule',
+                                        'apply(x)|merge(seq)'),
+    /* Language */
+    node('Language',       'language',
+         'name: str|phonology: DataFrame|lexicon: DataFrame|morphology: DataFrame|syntax: DataFrame',
+         'grammar_rule(id)|syntactic_rule(id)|semantic_rule(id)|get_lexeme(token)|get_grammar_rule(token)|get_phonemes(lexeme)|get_features(lexeme)|get_meaning(lexeme)|get_gloss(morpheme)|read_phonemes(text)|parse_syntax(input)|sound_out(input)|show_leipzig(input)'),
+    /* Discourse */
+    node('InformationState','discourse',
+         '_id: str|model: Model|domain: set|topic: set|time: str',
+         'attend(topic)|propositions(focus)|evaluate(formula)|interpret(term)'),
+  ],
+
+  edges: [
+    /* inheritance */
+    { data:{ id:'e01', source:'Sign',         target:'Letter',             type:'inherit' }},
+    { data:{ id:'e01b',source:'Sign',         target:'SpeechAct',          type:'inherit' }},
+    { data:{ id:'e02', source:'PublicObject',  target:'Sign',               type:'inherit' }},
+    { data:{ id:'e02b',source:'SpeechAct',     target:'Phoneme',            type:'inherit' }},
+    { data:{ id:'e03', source:'PublicObject',  target:'SyntacticObject',    type:'inherit' }},
+    { data:{ id:'e04', source:'SyntacticObject',  target:'Lexeme',             type:'inherit' }},
+    { data:{ id:'e05', source:'Lexeme',        target:'Morpheme',           type:'inherit' }},
+    { data:{ id:'e06', source:'Lexeme',        target:'Word',               type:'inherit' }},
+    { data:{ id:'e07', source:'SyntacticObject',  target:'PhraseStructure',    type:'inherit' }},
+    { data:{ id:'e08', source:'PhraseStructure',  target:'Sentence',           type:'inherit' }},
+    { data:{ id:'e08b',source:'PhraseStructure',  target:'SentenceFragment',   type:'inherit' }},
+    /* association */
+    { data:{ id:'e13', source:'Letter',        target:'Alphabet',           type:'assoc', label:'part of' }},
+    { data:{ id:'e14', source:'Rule',   target:'SyntaxRule',         type:'assoc', label:'wraps' }},
+    { data:{ id:'e15', source:'Rule',   target:'SemanticRule',       type:'assoc', label:'wraps' }},
+    { data:{ id:'e16', source:'Language',      target:'Rule',        type:'assoc', label:'manages' }},
+  ]
+};
+
+/* ── build stylesheet ─────────────────────────────────────────────────── */
+function nodeStyle(layer) {
+  const c = C[layer];
+  return {
+    'background-color'  : c.bg,
+    'border-color'      : c.border,
+    'color'             : c.text,
+    'text-outline-color': c.bg,
+  };
+}
+
+const layers = Object.keys(C);
+const styleRules = layers.map(l => ({
+  selector: `node[layer="${l}"]`,
+  style: nodeStyle(l),
+}));
+
+const cy = cytoscape({
+  container: document.getElementById('cy'),
+  elements,
+  style: [
+    /* ── nodes ── */
+    {
+      selector: 'node',
+      style: {
+        'shape'             : 'rectangle',
+        'width'             : 'label',
+        'height'            : 'label',
+        'padding'           : '10px',
+        'label'             : 'data(label)',
+        'text-valign'       : 'center',
+        'text-halign'       : 'center',
+        'font-size'         : '13px',
+        'font-family'       : "'Segoe UI', monospace",
+        'font-weight'       : '600',
+        'border-width'      : 2,
+        'text-outline-width': 2,
+        'text-outline-opacity': 1,
+        'min-width'         : '120px',
+      }
+    },
+    ...styleRules,
+    /* ── inheritance edges ── */
+    {
+      selector: 'edge[type="inherit"]',
+      style: {
+        'width'             : 2,
+        'line-color'        : '#a78bfa',
+        'target-arrow-color': '#a78bfa',
+        'target-arrow-shape': 'triangle',
+        'arrow-scale'       : 1.4,
+        'curve-style'       : 'bezier',
+        'line-style'        : 'solid',
+      }
+    },
+    /* ── association edges ── */
+    {
+      selector: 'edge[type="assoc"]',
+      style: {
+        'width'             : 1.5,
+        'line-color'        : '#58a6ff',
+        'target-arrow-color': '#58a6ff',
+        'target-arrow-shape': 'vee',
+        'arrow-scale'       : 1.2,
+        'curve-style'       : 'bezier',
+        'line-style'        : 'dashed',
+        'line-dash-pattern' : [6, 4],
+        'label'             : 'data(label)',
+        'font-size'         : '9px',
+        'color'             : '#58a6ff',
+        'text-background-color' : '#ffffff',
+        'text-background-opacity': 1,
+        'text-background-padding': '2px',
+      }
+    },
+    /* ── highlight on click ── */
+    { selector: 'node.highlighted',  style: { 'border-width': 4, 'border-color': '#f0abfc' } },
+    { selector: 'node.faded',        style: { 'opacity': 0.2 } },
+    { selector: 'edge.faded',        style: { 'opacity': 0.05 } },
+    { selector: 'edge.highlighted',  style: { 'width': 3, 'opacity': 1 } },
+  ],
+
+  layout: {
+    name        : 'dagre',
+    rankDir     : 'TB',
+    nodeSep     : 50,
+    rankSep     : 70,
+    edgeSep     : 20,
+    padding     : 40,
+    animate     : false,
+  },
+
+  userZoomingEnabled   : true,
+  userPanningEnabled   : true,
+  boxSelectionEnabled  : false,
+  minZoom              : 0.2,
+  maxZoom              : 3,
+});
+
+/* ── click to highlight lineage ─────────────────────────────────────── */
+cy.on('tap', 'node', function(evt) {
+  const node = evt.target;
+  cy.elements().removeClass('highlighted faded');
+
+  const connected = node.closedNeighborhood();
+  cy.elements().not(connected).addClass('faded');
+  connected.addClass('highlighted');
+});
+
+cy.on('tap', function(evt) {
+  if (evt.target === cy) cy.elements().removeClass('highlighted faded');
+});
+
+/* ── tooltip showing attrs / methods ────────────────────────────────── */
+const tip = document.getElementById('tip');
+cy.on('mouseover', 'node', function(evt) {
+  const d = evt.target.data();
+  const attrs   = d.attrs.length   ? '<b>Attrs:</b><br>' + d.attrs.join('<br>') : '';
+  const methods = d.methods.length ? '<b>Methods:</b><br>' + d.methods.join('<br>') : '';
+  tip.innerHTML = `<b style="color:#a78bfa">${d.id}</b><br>${[attrs,methods].filter(Boolean).join('<br><br>')}`;
+});
+cy.on('mouseout', 'node', function() {
+  tip.innerHTML = 'Scroll to zoom · Drag canvas to pan';
+});
+</script>
+</body>
+</html>

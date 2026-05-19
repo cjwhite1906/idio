@@ -165,7 +165,7 @@ Or use the configured launch target `idio-uml` in `.claude/launch.json`.
   ```
   gh pr create --base develop ...
   ```
-- **`dev/` must never reach `main`.** This folder contains development notebooks and lives only on `develop` and feature branches. Never include `dev/` changes in any PR targeting `main`. A GitHub Actions check (`.github/workflows/protect-dev.yml`) enforces this automatically.
+- **`dev/` and `_archive/` must never reach `main`.** These folders live only on `develop` and feature branches. Never include changes to either in any PR targeting `main`. A GitHub Actions check (`.github/workflows/protect-dev.yml`) enforces this automatically.
 
 ---
 

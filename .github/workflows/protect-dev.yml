@@ -1,0 +1,20 @@
+name: Protect dev/ from main
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  check-dev-folder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fail if dev/ is modified
+        run: |
+          if git diff --name-only origin/main...HEAD | grep -q '^dev/'; then
+            echo "::error::PRs to main must not include changes to dev/. This folder belongs on develop and feature branches only."
+            exit 1
+          fi

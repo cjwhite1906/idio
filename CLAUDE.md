@@ -159,6 +159,16 @@ Or use the configured launch target `idio-uml` in `.claude/launch.json`.
 
 ---
 
+## Git conventions
+
+- **Always target `develop`** as the base branch when creating pull requests. Never open a PR against `main`.
+  ```
+  gh pr create --base develop ...
+  ```
+- **`dev/` and `_archive/` must never reach `main`.** These folders live only on `develop` and feature branches. Never include changes to either in any PR targeting `main`. A GitHub Actions check (`.github/workflows/protect-dev.yml`) enforces this automatically.
+
+---
+
 ## Development conventions
 
 - All core classes are in `src/idio.py`. Do not split into submodules without discussion.

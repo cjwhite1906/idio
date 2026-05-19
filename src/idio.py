@@ -6,12 +6,15 @@
 from IPython.display import display, HTML
 from matplotlib import font_manager
 from phonetic_manipulation import phonetic_manipulation
-from typing import Any, Callable, Dict, List, Iterator, Set, Tuple, Type, TypeVar, cast
+from typing import Any, Callable, Dict, List, Iterator, Sequence, Set, Tuple, Type, TypeVar, cast
+from collections.abc import Sequence as ABCSequence
 from utils.tools import memoized_parameterless_method, contains_subsequence, replace_subsequences, flatten_list, get_list_depth, tuple_to_tree
 from anytree import Node, RenderTree
 from os import listdir, path
 from utils.logic import I, VAR_SEQ, Term, Formula, Model
+from nltk.sem.logic import Expression as NLTKExpression
 from nltk.sem.logic import *
+from utils.logic import Expression
 
 # import utils.logic as logic
 import pandas as pd
@@ -99,7 +102,7 @@ def random_string(length=6):
     
 
 class Feature():
-    """A distinguishing feature of a syntactic object, corresponding to its role as a constituent in a syntactic tree structure.
+    """A categorical feature of a syntactic object, corresponding to its role as a constituent in a syntactic phrase structure. The distinguishing factor in a public object's resultant inclusion in a category (K) following the application of a synthetic rule on a sequence of lower-level public objects. Every category is defined by a set of at least one categorical feature.
 
     Attributes:
         tag:            Short designator of the feature
@@ -230,7 +233,7 @@ class Sign(PublicObject):
         
 
 class SpeechAct(Sign):
-    """A single instance or occurrence of some verbal sign.
+    """A single instance or occurrence of some verbal sign, meaningful only if it possesses a corresponding update-function on the "shared" information-state of some discourse setting.
 
     Attributes:
         _id (`str`):            Unique identifier for the utterance (inherited from Sign).
@@ -539,21 +542,32 @@ PhonemicSequence = List[Phoneme]
 
 
 class SyntacticObject(PublicObject):
-    """A non-primitive Synthetic Object.
+    """A non-primitive Synthetic Object. One which is itself the product of the application of at least 1 synthetic construction operation and is understood to possess some corresponding meaning in a language.
+
+    Defined by a triple of a sign S, a set K of categorical features, and a set F0 of syntactic rules governing its utilization, i.e.
+
+        < S, K, F0 >
 
     Attributes:
-        (see `PublicObject`)
-            
-    Methods:
-        (see `PublicObject`)
+        sign (`Sign`):              The sign associated with this syntactic object.
+        features (`FeatureSet`):    Non-empty set of categorical features defining the object's syntactic category.
 
-    
+    Methods:
+        rules():                    Returns the set of syntactic rules governing this object's utilization (stub).
+
+
     """
-    
-    def __init__(self, marker: str):
+
+    def __init__(self, marker: str, features: FeatureSet, sign: Sign = None):
         super().__init__(marker)
-        
-        
+        if not features or not all(isinstance(f, Feature) for f in features):
+            raise ValueError("features must be a non-empty set of Feature instances.")
+        self.features = features
+        self.sign = sign
+
+    def rules(self):
+        pass
+
     @memoized_parameterless_method
     def __repr__(self) -> str:
         """Computes the string representation of the lexeme.
@@ -561,7 +575,7 @@ class SyntacticObject(PublicObject):
         Returns:
             The standard string representation of the lexeme.
         """
-        
+
         return(f'<SyntacticObject> {self.marker}')  
 
 SyntacticChain = List[SyntacticObject] 
@@ -587,16 +601,16 @@ class Lexeme(SyntacticObject):
         **See `SyntacticObject`.
         
         phonemes (`PhonemicSequence`):          Sequence of phonemes constituting the lexeme.
-        grammar (`Rule):                 Grammar rule corresponding to the lexeme.
+        grammar (`GrammarRule):          Grammar rule corresponding to the lexeme.
         
     
     
     """
     
-    def __init__(self, token: str):
+    def __init__(self, token: str, features: FeatureSet, sign: Sign = None):
         """Initializes a `Lexeme` object from a morphological gloss string or SyntacticChain.
         """
-        super().__init__(token)
+        super().__init__(token, features, sign)
         self.token = token
         
     
@@ -630,10 +644,10 @@ class Morpheme(Lexeme):
 
     """
     
-    def __init__(self, token: str):
+    def __init__(self, token: str, features: FeatureSet, sign: Sign = None):
         """Initializes a `Morpheme` object from a gloss string or SyntacticChain.
         """
-        super().__init__(token)
+        super().__init__(token, features, sign)
         
             
     def __repr__(self) -> str:
@@ -668,13 +682,13 @@ class Word(Lexeme):
     
     """
     
-    def __init__(self, token: str, lexemes: LexemicSequence):
+    def __init__(self, token: str, lexemes: LexemicSequence, features: FeatureSet, sign: Sign = None):
         """Initializes a `Word` object from a gloss string or SyntacticChain.
-        """            
-        
+        """
+
         assert is_lexemic_sequence(lexemes)
 
-        super().__init__(token)
+        super().__init__(token, features, sign)
         self.morphemes = lexemes
 
     def __repr__(self) -> str:
@@ -703,53 +717,54 @@ class PhraseStructure(SyntacticObject):
         struct (`dict`)                     Hierarchically-ordered structure of syntactic objects
     """
     
-    def __init__(self, s1: SyntacticObject, s2: SyntacticObject, head_features: FeatureSet, marker: str=None):
+    def __init__(self, marker: str, left: SyntacticObject, right: SyntacticObject, features: FeatureSet):
         
         """
         Parameters:
-            s1: First (left) constituent syntax object.
-            s2: Second (right) constituent syntax object.
-            head_features: Feature set for the head of this structure.
-            syntactic_operation: Combination mode, e.g., 'iso' (space-joined) or 'agg' (concatenated).
-            marker: Optional label for the resulting phrase structure.
+            marker: Label for the resulting phrase structure.
+            left:   Left constituent syntactic object.
+            right:  Right constituent syntactic object.
+            features: Feature set for the head of this structure.
         """
 
-        assert is_lexemic_sequence([s1, s2])
+        assert is_lexemic_sequence([left, right])
 
-        # Use provided marker or generate a default like 'PhraseStructure_###'
-        self.token = marker if marker is not None else f"PS_#{random_string()}"
+        if not features or not all(isinstance(f, Feature) for f in features):
+            raise ValueError("features must be a non-empty set of Feature instances.")
 
-        self.features = head_features 
-        
-        self.constituents = (s1, s2)
+        self.token = marker
+        self.sign = None
+        self.features = features
+
+        self.constituents = (left, right)
         
         # TODO: make iso, agg, agg1, agg2, etc. into functions taking strings as args and resulting in the proper full words. Think about how to handle phonotactic rules i.e. /k/ + /z/ -> /ks/
         # # sign
         # if syntactic_operation == 'iso':
-        #     self.sign = s1.sign + ' ' + s2.sign
+        #     self.sign = left.sign + ' ' + right.sign
         # elif syntactic_operation == 'agg':
-        #     self.sign = s1.sign + s2.sign
+        #     self.sign = left.sign + right.sign
         # else:
         #     raise ValueError(f"Invalid syntactic operation type specified: {syntactic_operation}")
-        
-        # phonemes        
-        self.phonemes = s1.phonemes + s2.phonemes
-        
+
+        # phonemes
+        self.phonemes = left.phonemes + right.phonemes
+
         # linear sequence of syntactic objects (syntactic chain)
-        if isinstance(s1, Lexeme) and isinstance(s2, Lexeme):
-            self.chain: SyntacticChain = (s1, s2)
+        if isinstance(left, Lexeme) and isinstance(right, Lexeme):
+            self.chain: SyntacticChain = (left, right)
         else:
-            self.chain: SyntacticChain = tuple(flatten_list([list(s.chain) if isinstance(s, PhraseStructure) else s for s in (s1, s2)]))
-        
-        
-        ## Still needed?       
+            self.chain: SyntacticChain = tuple(flatten_list([list(s.chain) if isinstance(s, PhraseStructure) else s for s in (left, right)]))
+
+
+        ## Still needed?
         # # compose the constituents to create the head of the branch-structure
-        # S = self.compose(s1, s2, features=head_features, operation=syntactic_operation)
-        
+        # S = self.compose(left, right, features=features, operation=syntactic_operation)
+
         # # quick-reference struct for analytic levels
         self.strata = {
-            'signs': (self.token, s1.sign, s2.sign),
-            'features': (self.features, s1.features, s2.features)
+            'signs':    (self.token, left.sign, right.sign),
+            'features': (self.features, left.features, right.features)
         }
         
         
@@ -974,30 +989,56 @@ class SemanticRule:
         
         return(f"<SemanticRule> {self.expression}")
 
-    def apply(self, seq: SyntacticChain):
-        """Performs the semantic manifestation of the merge-operation
+    def apply(self, a: Union[Expression, NLTKExpression], b: Union[Expression, NLTKExpression]) -> NLTKExpression:
+        """Performs the semantic component of the merge-operation by applying this rule's
+        lambda expression to two logical expressions.
+
+            rule.apply(a, b)   →   (λA λB . A(B))(a)(b)
+
+        Parameters:
+            a: The first `Expression` or `NLTKExpression` argument.
+            b: The second `Expression` or `NLTKExpression` argument.
 
         Returns:
-            A python object corresponding to the resultant logical expression.
+            The simplified result of applying `self.expression` to `a` and `b`.
         """
-                  
-        if len(seq) == 2:
-            a, b = seq
-        else:
-            raise SemanticMergeError("Must specify a sequence of length 2")
-               
-        return ApplicationExpression(ApplicationExpression(self.expression, a.meaning), b.meaning).simplify()
+        return ApplicationExpression(ApplicationExpression(self.expression, a), b).simplify()
 
 
 G0 = SemanticRule(marker='G0', expression='\A B . A(B)')
 G1 = SemanticRule(marker='G1', expression='\A B . B(A)')
 
 
+class SyntheticRule:
+    """A rule (F) of the form
+
+        α → β
+
+    constituting a mapping from a set of public objects to a set of objects belonging to some category, where α represents a sequence of public objects of length n ≥ 1, and β a single, "larger" public object. Whenever α occurs as a sequence of public objects marked by signs recognized in a language, that occurrence may be replaced by β, indicating a new object marked by a sign which is itself the result of some or another morpho-synthetic operation (and the particular forms which these may assume are manifold, i.e. phonemic construction, agglutinaton, isolative addition, transmigration, etc.)
+
+    Attributes:
+        category (`FeatureSet`):    The set of categorical features of the public object produced by the rule.
+    """
+
+    def __init__(self, category: FeatureSet):
+        self.category = category
+
+
 ## TODO: merge() = S1 S2 --> S3 (Understands juxtapose() versus agglutinate() depending on 'A B -> C' versus 'A + B -> C'. Also reads and understands specific morphological/lexical class based on content in square brackets, i.e. 'A[P]' means 'A such that A is a pronoun'
-class SyntaxRule:
-    """Syntax describes the set of syntactic rules which operate on idealized syntactic objects and recursively generate a Phrase Structure corresponding to a grammatically correct sentence. The (more-or-less) objective component of language which is conditioned by common convention and mutual intelligibility.
+class SyntaxRule(SyntheticRule):
+    """A rule governing the production of a SyntacticObject from two constituent SyntacticObjects. Syntax encapsulates the set of syntactic rules which operate on idealized syntactic objects and recursively generate a Phrase Structure corresponding to a grammatically correct sentence. The (more-or-less) objective component of language which is conditioned by common convention and mutual intelligibility.
+
+    If x and y are two syntactic objects, as may constitute the constituents of a basic branched syntactic phrase structure, we may define a rule F_STX such that:
     
-    A syntactic rule is a rule of the form psi : omega, where psi and omega are symbolic expressions, and the interpretation of a rule is the following: whenever psi occurs as a substring of any given expression, that occurrence may be replaced by omega to yield a new expression.
+        λx λy . MERGE(x,y)
+    
+    where MERGE indicates the linguistic merge-operation. See Chomsky (1995).
+
+    A pair of syntactic objects x, y meets the rule criteria for a syntactic rule F_STX if and only if ALL of the required features are contained in the features of the constituents, i.e.
+    
+        F_STX(x, y) is defined ⟺ K₁(x) ∧ K₂(y)
+    
+    where K₁(x) is taken to mean that x is in the category of objects with features exactly equal to K₁, and likewise for y and K₂(y), respectively.
 
     Attributes:
         constituents (list[`tuple`]):       The syntactic feature(s) of the constituents in the application of the syntactic rule.
@@ -1019,6 +1060,7 @@ class SyntaxRule:
                 '+' (plus):     specifies an agglutination operation
                 ' ' (space):    specifies an isolative addition operation
         """
+        super().__init__({head})
         self.marker = marker
         self.operation = operation
         self.constituents = constituents
@@ -1047,36 +1089,54 @@ class SyntaxRule:
         
         
 
-    def apply(self, seq: SyntacticChain, marker: str = None, strict: bool=False) -> SyntacticObject: 
+    def apply(self, *args: Union[SyntacticObject, SyntacticChain], marker: str = None, strict: bool = False) -> SyntacticObject:
         """Performs the syntactic component of the linguistic merge-operation.
 
+        May be called with a SyntacticChain or individual positional arguments:
+
+            rule.apply([s1, s2])
+            rule.apply((s1, s2))
+            rule.apply(s1, s2)
+            rule.apply(s1)      # s2 defaults to None
+
+        Parameters:
+            *args:  A single `SyntacticChain` (list, tuple, etc.), or one or two `SyntacticObject` instances.
+            marker: Optional label for the resulting `PhraseStructure`.
+            strict: If ``True``, raises a `SyntacticMergeError` when constituents do not match the rule criteria.
+                    If ``False``, returns the unaltered input sequence instead.
+
         Returns:
-            A Phrase Structure.
+            A PhraseStructure, or the unaltered input sequence if strict=False and features do not match.
         """
-        
-        if len(seq) == 2:
+        # normalise into a SyntacticChain of length 1 or 2
+        if len(args) == 1 and isinstance(args[0], ABCSequence):
+            seq: SyntacticChain = list(args[0])
+        else:
+            seq: SyntacticChain = list(args)
+
+        if len(seq) == 1:
+            s1, s2 = seq[0], None
+        elif len(seq) == 2:
             s1, s2 = seq
         else:
-            raise SyntacticMergeError("Must specify a sequence of length 2")
-        
-        a = s1.features
-        b = s2.features
-        
+            raise SyntacticMergeError("Must specify a sequence of length 1 or 2")
+
         xi_1 = {self.constituents[0]}
         xi_2 = {self.constituents[1]}
-        
+
         ## check that the pair of syntactic objects meets the rule criteria
-        ## i.e. if ALL of the required features (xi_1, xi_2) are contained in the features of alpha and beta, respectively
-        if len(set(s1.features).intersection(set(xi_1))) == len(xi_1) and len(set(s2.features).intersection(set(xi_2))) == len(xi_1):
-            
+        ## i.e. if ALL of the required features (defined by K1, K2) are contained in the features of alpha and beta, respectively
+        s1_match = len(set(s1.features).intersection(set(xi_1))) == len(xi_1)
+        s2_match = s2 is not None and len(set(s2.features).intersection(set(xi_2))) == len(xi_1)
+
+        if s1_match and s2_match:
             ## TODO: account for syntactic rules with multi-feature constituents (?)
-            return PhraseStructure(s1, s2, {self.head}, marker=marker)
-            
+            return PhraseStructure(marker if marker is not None else f"PS_#{random_string()}", s1, s2, {self.head})
+
         else:
-            if strict: # if `strict` is set to `True`, raise an error
+            if strict:  # if `strict` is set to `True`, raise an error
                 raise SyntacticMergeError("Constituents do not match the syntactic features necessary to apply this rule!")
-            
-            else: # if `strict` is set to `False`, simply return the unaltered input `SyntacticChain`
+            else:       # if `strict` is set to `False`, simply return the unaltered input `SyntacticChain`
                 return seq
                 
     def integrate(self, seq: SyntacticChain, first_instance_only: bool=False) -> SyntacticChain:
@@ -1110,7 +1170,7 @@ class SyntaxRule:
                 if left in s1.features and right in s2.features:
                     
                     ## replace the two syntactic objects with a new phrase structure having the rule consequent head feature
-                    input_list[i:i + 2] = [PhraseStructure(s1, s2, {head}, operation)]
+                    input_list[i:i + 2] = [PhraseStructure(f"PS_#{random_string()}", s1, s2, {head})]
                     
                     if first_instance_only:
                         break  ## stop after the first replacement
@@ -1119,10 +1179,43 @@ class SyntaxRule:
         return tuple(input_list)
 
 
-class Rule:
+class ConstructionRule(SyntheticRule):
+    """A rule governing the synthetic construction of a Lexeme from Phonemes on a sequence-determinate basis.
+
+    Attributes:
+        category (`FeatureSet`):    The set of categorical features of the `Lexeme` produced by the rule.
+    """
+
+    def __init__(self, category: FeatureSet):
+        super().__init__(category)
+
+    def apply(self, *args: Union[Phoneme, Sequence[Phoneme]]) -> 'Lexeme':
+        """Applies the construction rule to a sequence of `Phoneme` objects, returning a `Lexeme`.
+
+        May be called with any ordered sequence of phonemes or individual positional arguments:
+
+            c.apply([p1, p2, p3])
+            c.apply((p1, p2, p3))
+            c.apply(p1, p2, p3)
+
+        Parameters:
+            *args:  A single `Sequence[Phoneme]` (list, tuple, etc.), or any number of `Phoneme` objects.
+
+        Returns:
+            A `Lexeme` whose token is derived from the IPA of the supplied phonemes,
+            with `self.category` as its feature set.
+        """
+        phonemes: List[Phoneme] = list(args[0]) if len(args) == 1 and isinstance(args[0], ABCSequence) else list(args)
+        token = ''.join(p.ipa for p in phonemes)
+        lexeme = Lexeme(token, self.category)
+        lexeme.phonemes = tuple(phonemes)
+        return lexeme
+
+
+class GrammarRule:
     apply = lambda self, x: I(x)
 
-    def __init__(self, marker: str, F: SyntaxRule, G: SemanticRule):
+    def __init__(self, marker: str, F: SyntheticRule, G: SemanticRule):
         self.marker = marker
         self.syntactic_rule = F
         self.semantic_rule = G
@@ -1134,7 +1227,7 @@ class Rule:
         Returns:
             The standard string representation of the semantic rule.
         """
-        return(f'<Rule> ({self.syntactic_rule.__repr__()}  :  {self.semantic_rule.__repr__()})')
+        return(f'<GrammarRule> ({self.syntactic_rule.__repr__()}  :  {self.semantic_rule.__repr__()})')
     
     def merge(self, seq: SyntacticChain): 
         """Carries out both aspects of the linguistic merge-operation. The merge operation as 
@@ -1173,7 +1266,7 @@ class Rule:
 ## TODO  is_valid(SpeechAct) i.e. obeys phonotactics
 ## TODO: is_word(SpeechAct)
 
-## RuleSet = List[Tuple[Rule, Rule]] 
+## RuleSet = List[Tuple[GrammarRule, GrammarRule]]
      
 class Language:
     """Models the apparatus by which a language is materialized, wherein a set of conventions are adopted concerning the function of a finite set of syntactic rules and semantic rules, together associating the operations involving some particular set of signs with the logical characterization of updates on information-states within a dynamic update-semantic system.
@@ -1474,14 +1567,14 @@ class Language:
     
     # LINGUISTIC OBJECT ACCESSORS
     
-    def grammar_rule(self, id: str) -> Rule:
+    def grammar_rule(self, id: str) -> GrammarRule:
         """Grabs a rule from the 'grammar' struct based on its lookup name, i.e. L0, L1, etc.
         
         Returns:
-            `Rule` object.
+            `GrammarRule` object.
             
         Ex: eng.grammar_rule('L0')
-            >>> <Rule> F0 : G0
+            >>> <GrammarRule> F0 : G0
         
         """
         syntactic_rule_name = self.struct['grammar'].set_index('Marker').loc[id, 'SyntaxRuleName']
@@ -1490,7 +1583,7 @@ class Language:
         F = self.syntactic_rule(syntactic_rule_name)
         G = eval(semantic_rule_name) ## either G0 or G1
 
-        return Rule(id, F, G)
+        return GrammarRule(id, F, G)
     
     def syntactic_rule(self, id: str) -> SyntaxRule:
         """Grabs a rule from the 'mediolect' struct based on its unique lookup name, i.e. F0, F1, etc.
@@ -1582,13 +1675,13 @@ class Language:
             
             # Base case: Return `Word`
             if is_word:
-                
-                return Word(token, morphemes)
-                
+
+                return Word(token, morphemes, {features})
+
             # Return `Morpheme`
             else:
-                
-                return Morpheme(token)
+
+                return Morpheme(token, {features})
         
         
         # TODO: Instructions for grabbing a word based on various other input types, i.e. grabbing a lexeme based on the following additional options of input:
@@ -1603,21 +1696,21 @@ class Language:
                 raise ValueError("Must specify some form of input.")
     
     
-    def get_grammar_rule(self, token: str) -> Rule:
-        """Returns the `Rule` associated with a given token as defined in this language.
+    def get_grammar_rule(self, token: str) -> GrammarRule:
+        """Returns the `GrammarRule` associated with a given token as defined in this language.
 
         Parameters:
             token: The marker string of a `Lexeme` or `Morpheme`.
 
         Returns:
-            The `Rule` for the token.
+            The `GrammarRule` for the token.
         """
         lexeme_conditions = 'IsPrimitive == 1'
         gram = self.struct['grammar'].set_index('Marker').query(lexeme_conditions)
         L = gram.loc[token]
         F = L.SyntaxRuleName
         G = L.SemanticRuleName
-        return Rule(token, F=self.syntactic_rule(F), G=self.semantic_rule(G))
+        return GrammarRule(token, F=self.syntactic_rule(F), G=self.semantic_rule(G))
 
     def get_phonemes(self, lexeme: 'Lexeme') -> PhonemicSequence:
         """Returns the `PhonemicSequence` associated with a given `Lexeme` in this language.
@@ -1987,8 +2080,32 @@ class Language:
 
 # # # UPDATE SEMANTICS # # #
 
+class Proposition:
+    """A propositional content unit wrapping a logical expression.
+
+    **May 2026: Updated to be compatible with logical constructs from the NLTK semantic logic module.
+    See https://www.nltk.org/howto/logic.html for documentation.
+
+    Attributes:
+        expression: A logical expression — a `utils.logic.Expression`,
+                    an `nltk.sem.logic.Expression`, or a callable (e.g. a lambda).
+                    
+    """
+
+    def __init__(self, expression: Union[Expression, NLTKExpression, Callable]):
+        if not (isinstance(expression, (Expression, NLTKExpression)) or callable(expression)):
+            raise TypeError(
+                f"expression must be a utils.logic.Expression, "
+                f"nltk.sem.logic.Expression, or callable, got {type(expression).__name__}"
+            )
+        self.expression = expression
+
+    def __repr__(self) -> str:
+        return f"<Proposition> ⊢ {self.expression}"
+
+
 class InformationState:
-    """An information-state
+    """An information-state (σ) defined by some subjective domain of logical entities and propositional content intuited at time t.
     
     Attributes:
         _id:            Unique identifier for the information-state.
@@ -1997,7 +2114,6 @@ class InformationState:
         domain:         The so-called "subjective domain" of all logical entities accessible to the information-state.
         topic:          The domain of focus containing only those topic-relevant logical entities.
         propositions:   All atomic expressions asserted as true in the information-state.
-        topic:          
         
     Methods:
         attend():       Place an entity or set of entities into the topic of focus.
@@ -2152,8 +2268,7 @@ class InformationState:
             
         else:
             return self.model.relation_interpretations ## , self.model.function_interpretations
-            
-    
+               
     def evaluate(self, formula: Formula, topic_relevance: bool=False) -> bool:
         """Returns the rational truth-valuation of a logical `Formula` with respect to the present information-state.
         
@@ -2195,6 +2310,47 @@ class InformationState:
           
         return self.model.evaluate_term(term)
 
+    def update(self, proposition: Proposition):
+        #TODO:Here, I want to add the proposition being added to self.propositions if there is no abstraction in the expression. Else, the abstract must be applied to an object in the self.domain. Either that, or an object must be created. This should be an object in the opic if one is defined, else, I am not yet sure how to determine which object should be the argument. Ordinarily, the human faculty of reason assumes this.
+        pass
+
+
+#TODO: Implement InformationState.update()
+class Update:
+    """An update (δ) on an information-state bearing some meaningful content, for example, a sentence in a language affording a propositional import of information in context.
+
+    Attributes:
+        content:    The meaningful content of the update — a `Proposition`, or `None`.
+    """
+
+    def __init__(self, content: Union[None, Proposition] = None):
+        self.content = content
+
+    def apply(self, sigma: 'InformationState') -> 'InformationState':
+        """Applies this update to an information-state, returning the resulting information-state.
+
+        Parameters:
+            sigma: The information-state to update.
+
+        Returns:
+            The updated `InformationState`.
+        """
+        return sigma.update(self.content)
+
+
+class Program:
+    """A dynamic-semantic update progam (Π); a rule-governed sequence of successive information-state updates. 
+
+        Π = {Σ, Δ}
+
+    Attributes:
+        InformationSpace:   The ordered sequence of information-states traversed by the program.
+        FunctionSpace:      The ordered sequence of propositions driving each update step.
+    """
+
+    def __init__(self, InformationSpace: List[InformationState], FunctionSpace: List[Update]):
+        self.InformationSpace = InformationSpace
+        self.FunctionSpace = FunctionSpace
 
 
 # ** Linguistic Utilities ** #

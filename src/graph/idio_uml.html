@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>idio.py — Class Hierarchy</title>
+  <title>idio — Class Hierarchy</title>
   <script src="https://unpkg.com/cytoscape@3.26.0/dist/cytoscape.min.js"></script>
   <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; background: #ffffff; overflow: hidden; }
@@ -19,6 +21,14 @@
     }
     #header h1 { color: #6d28d9; font: 600 15px/1 'Segoe UI', sans-serif; }
     #header p  { color: #57606a; font: 12px/1 'Segoe UI', sans-serif; }
+    #exportBtn, #pngBtn {
+      padding: 4px 12px;
+      font: 12px/1 'Segoe UI', sans-serif;
+      background: #f6f8fa; border: 1px solid #d0d7de;
+      border-radius: 6px; cursor: pointer; color: #57606a;
+    }
+    #exportBtn { margin-left: auto; }
+    #exportBtn:hover, #pngBtn:hover { background: #eaeef2; }
     #legend {
       position: absolute; bottom: 16px; left: 16px;
       background: #f6f8fa; border: 1px solid #d0d7de;
@@ -38,8 +48,10 @@
 </head>
 <body>
   <div id="header">
-    <h1>idio.py — Class Hierarchy</h1>
+    <h1>idio — Class Hierarchy </h1>
     <p>Scroll to zoom · Drag to pan · Click a node to highlight its lineage</p>
+    <button id="exportBtn" title="Drag nodes to desired positions, then click to copy coordinates to clipboard">📋 Export positions</button>
+    <button id="pngBtn"    title="Download the diagram as a PNG image">⬇ PNG</button>
   </div>
   <div id="tip">Scroll to zoom · Drag canvas to pan</div>
   <div id="legend">
@@ -62,17 +74,19 @@ const C = {
   exception : { bg:'#fee2e2', border:'#dc2626', text:'#7f1d1d' },
   language  : { bg:'#fef9c3', border:'#ca8a04', text:'#713f12' },
   discourse : { bg:'#e0e7ff', border:'#6366f1', text:'#1e1b4b' },
+  logic     : { bg:'#f8fafc', border:'#64748b', text:'#1e293b' },
+  nltk      : { bg:'#f0fdfa', border:'#0d9488', text:'#134e4a' },
 };
 
-function node(id, layer, attrs = '', methods = '') {
-  return {
-    data: {
-      id, layer,
-      label: id,
-      attrs: attrs   ? attrs.split('|')   : [],
-      methods: methods ? methods.split('|') : [],
-    }
+function node(id, layer, attrs = '', methods = '', parent = null, label = null) {
+  const d = {
+    id, layer,
+    label: label !== null ? label : id,
+    attrs:   attrs   ? attrs.split('|')   : [],
+    methods: methods ? methods.split('|') : [],
   };
+  if (parent) d.parent = parent;
+  return { data: d };
 }
 
 const elements = {
@@ -91,28 +105,67 @@ const elements = {
     node('Phoneme',        'phonology', 'xsampa: str|ipa: str|features: FeatureSet',
                                         'is_consonant()|is_vowel()'),
     /* Syntax objects */
-    node('SyntacticObject',   'syntax',    'marker: str', '__repr__()'),
+    node('SyntacticObject',   'syntax',    'marker: str|sign: Sign|features: FeatureSet', '__repr__()|rules()'),
     node('Lexeme',         'syntax',    'token: str',  'transcribe(transcription)'),
     node('Morpheme',       'syntax',    'token: str',  '__repr__()'),
     node('Word',           'syntax',    'morphemes: MorphemicSequence', '__repr__()'),
-    node('PhraseStructure','syntax',    'constituents: tuple|features: FeatureSet|chain: SyntacticChain|strata: dict',
+    node('PhraseStructure','syntax',    'constituents: tuple|chain: SyntacticChain|strata: dict',
                                         'show_tree(level)'),
     node('Sentence',         'syntax',    'syntactic_chain: SyntacticChain|phrase_structure: PhraseStructure', '__repr__()'),
     node('SentenceFragment', 'syntax',    'syntactic_chain: SyntacticChain|phrase_structure: PhraseStructure', '__repr__()'),
     /* Rules */
-    node('SemanticRule',   'rules',     'marker: str|expression: Expression', 'apply(seq)'),
-    node('SyntaxRule',     'rules',     'marker: str|operation: str|constituents: tuple|head: Feature|formula: str',
-                                        'apply(seq, marker, strict)|integrate(seq)'),
-    node('Rule',    'rules',     'marker: str|syntactic_rule: SyntaxRule|semantic_rule: SemanticRule',
+    node('SemanticRule',     'rules',     'marker: str|expression: Expression', 'apply(a, b)'),
+    node('SyntheticRule',    'rules',     'category: FeatureSet', ''),
+    node('SyntaxRule',       'rules',     'marker: str|operation: str|constituents: tuple|head: Feature|formula: str',
+                                          'apply(seq, marker, strict)|integrate(seq)'),
+    node('ConstructionRule', 'rules',     '', 'apply(*args)'),
+    node('GrammarRule',    'rules',     'marker: str|syntactic_rule: SyntheticRule|semantic_rule: SemanticRule',
                                         'apply(x)|merge(seq)'),
     /* Language */
     node('Language',       'language',
          'name: str|phonology: DataFrame|lexicon: DataFrame|morphology: DataFrame|syntax: DataFrame',
          'grammar_rule(id)|syntactic_rule(id)|semantic_rule(id)|get_lexeme(token)|get_grammar_rule(token)|get_phonemes(lexeme)|get_features(lexeme)|get_meaning(lexeme)|get_gloss(morpheme)|read_phonemes(text)|parse_syntax(input)|sound_out(input)|show_leipzig(input)'),
+    /* utils.logic (imported package) */
+    { data: { id: 'logic_pkg', label: 'utils.logic' } },
+    { data: {
+        id: 'Expression', layer: 'logic', label: 'Expression', parent: 'logic_pkg',
+        attrs: [], methods: [],
+        subclasses: [
+          { name: 'PropositionalFormula', example: 'P, Q, ...' },
+          { name: 'Term',                example: 'x, y, ...' },
+          { name: 'Formula',             example: 'P(x), Q(y), ...' },
+        ],
+    }},
+    node('Model', 'logic',
+         'universe: Set|constant_interpretations: Mapping|relation_interpretations: Mapping|function_interpretations: Mapping',
+         'evaluate_term(term, assignment)|evaluate_formula(formula, assignment)|find_assignments(formula)|is_model_of(formulas)',
+         'logic_pkg'),
+    /* nltk.sem.logic */
+    { data: { id: 'nltk_pkg', label: 'nltk.sem.logic' } },
+    { data: {
+        id: 'nltk_Expression', layer: 'nltk', label: 'Expression', parent: 'nltk_pkg',
+        attrs: [], methods: ['fromstring(s)','applyto(other)','negate()','simplify()','replace(variable,expr)','free()','variables()','constants()','equiv(other)'],
+        subclasses: [
+          { name: 'AbstractVariableExpression', example: 'P, x, ...' },
+          { name: 'ApplicationExpression',      example: 'P(x)' },
+          { name: 'VariableBinderExpression',   example: '', children: [
+              { name: 'LambdaExpression',     example: '\\x . P(x)' },
+              { name: 'QuantifiedExpression', example: 'exists x . P(x)' },
+          ]},
+          { name: 'NegatedExpression',          example: '-P(x)' },
+          { name: 'BinaryExpression',           example: 'P & Q' },
+        ],
+    }},
     /* Discourse */
+    node('Update', 'discourse',
+         'content: Proposition | None',
+         'apply(sigma)'),
     node('InformationState','discourse',
          '_id: str|model: Model|domain: set|topic: set|time: str',
          'attend(topic)|propositions(focus)|evaluate(formula)|interpret(term)'),
+    node('Program', 'discourse',
+         'InformationSpace: List[InformationState]|FunctionSpace: List[Update]',
+         ''),
   ],
 
   edges: [
@@ -128,11 +181,26 @@ const elements = {
     { data:{ id:'e07', source:'SyntacticObject',  target:'PhraseStructure',    type:'inherit' }},
     { data:{ id:'e08', source:'PhraseStructure',  target:'Sentence',           type:'inherit' }},
     { data:{ id:'e08b',source:'PhraseStructure',  target:'SentenceFragment',   type:'inherit' }},
+    /* Update associations — Update now only bears Proposition (no direct Expression link) */
+    /* SyntacticObject associations */
+    { data:{ id:'eSO1', source:'SyntacticObject', target:'Feature', type:'assoc', label:'features: Set[Feature]' }},
+    { data:{ id:'eSO2', source:'SyntacticObject', target:'Sign',    type:'assoc', label:'sign: Sign' }},
+    /* InformationState associations */
+    { data:{ id:'eIS1', source:'InformationState', target:'Model', type:'assoc', label:'has-a' }},
+    /* Program associations */
+    { data:{ id:'eU1', source:'Program', target:'InformationState', type:'assoc', label:'InformationSpace' }},
+    { data:{ id:'eU2', source:'Program', target:'Update',           type:'assoc', label:'FunctionSpace' }},
     /* association */
     { data:{ id:'e13', source:'Letter',        target:'Alphabet',           type:'assoc', label:'part of' }},
-    { data:{ id:'e14', source:'Rule',   target:'SyntaxRule',         type:'assoc', label:'wraps' }},
-    { data:{ id:'e15', source:'Rule',   target:'SemanticRule',       type:'assoc', label:'wraps' }},
-    { data:{ id:'e16', source:'Language',      target:'Rule',        type:'assoc', label:'manages' }},
+    { data:{ id:'e14',  source:'GrammarRule',          target:'SyntheticRule',   type:'assoc',   label:'wraps' }},
+    { data:{ id:'eSR1', source:'SyntheticRule',    target:'SyntaxRule',        type:'inherit' }},
+    { data:{ id:'eSR2', source:'SyntheticRule',    target:'ConstructionRule',   type:'inherit' }},
+    { data:{ id:'eSR3', source:'SyntaxRule',       target:'SyntacticObject',    type:'assoc', label:'applies to' }},
+    { data:{ id:'eSR4', source:'ConstructionRule', target:'Phoneme',            type:'assoc', label:'applies to' }},
+    { data:{ id:'e15',  source:'GrammarRule',  target:'SemanticRule',       type:'assoc', label:'wraps' }},
+    { data:{ id:'eSem1', source:'SemanticRule', target:'Expression',      type:'assoc', label:'applies to' }},
+    { data:{ id:'eSem2', source:'SemanticRule', target:'nltk_Expression', type:'assoc', label:'applies to' }},
+    { data:{ id:'e16', source:'Language',      target:'GrammarRule',        type:'assoc', label:'manages' }},
   ]
 };
 
@@ -152,6 +220,122 @@ const styleRules = layers.map(l => ({
   selector: `node[layer="${l}"]`,
   style: nodeStyle(l),
 }));
+
+/* ── Fixed positions (paste exported output here) ────────────────────── */
+const fixedPositions = {
+  "Sign": {
+    "x": -1113,
+    "y": 379
+  },
+  "Letter": {
+    "x": -1113,
+    "y": 479
+  },
+  "Alphabet": {
+    "x": -1116,
+    "y": 565
+  },
+  "Feature": {
+    "x": -800,
+    "y": 287
+  },
+  "PublicObject": {
+    "x": -1039,
+    "y": 276
+  },
+  "SpeechAct": {
+    "x": -799,
+    "y": 675
+  },
+  "Phoneme": {
+    "x": -620,
+    "y": 675
+  },
+  "SyntacticObject": {
+    "x": -952,
+    "y": 379
+  },
+  "Lexeme": {
+    "x": -803,
+    "y": 575
+  },
+  "Morpheme": {
+    "x": -617,
+    "y": 617
+  },
+  "Word": {
+    "x": -631,
+    "y": 556
+  },
+  "PhraseStructure": {
+    "x": -806,
+    "y": 463
+  },
+  "Sentence": {
+    "x": -621,
+    "y": 439
+  },
+  "SentenceFragment": {
+    "x": -620,
+    "y": 500
+  },
+  "SemanticRule": {
+    "x": 8,
+    "y": 293
+  },
+  "SyntheticRule": {
+    "x": -434,
+    "y": 293
+  },
+  "SyntaxRule": {
+    "x": -529,
+    "y": 379
+  },
+  "ConstructionRule": {
+    "x": -437,
+    "y": 611
+  },
+  "GrammarRule": {
+    "x": -192,
+    "y": 178
+  },
+  "Language": {
+    "x": -194,
+    "y": 46
+  },
+  "logic_pkg": {
+    "x": 116,
+    "y": 433
+  },
+  "Expression": {
+    "x": 83,
+    "y": 434
+  },
+  "Model": {
+    "x": 166,
+    "y": 431
+  },
+  "nltk_pkg": {
+    "x": -98,
+    "y": 435
+  },
+  "nltk_Expression": {
+    "x": -98,
+    "y": 435
+  },
+  "Update": {
+    "x": 485,
+    "y": 435
+  },
+  "InformationState": {
+    "x": 343,
+    "y": 432
+  },
+  "Program": {
+    "x": 409,
+    "y": 309
+  }
+};
 
 const cy = cytoscape({
   container: document.getElementById('cy'),
@@ -211,6 +395,52 @@ const cy = cytoscape({
         'text-background-padding': '2px',
       }
     },
+    /* ── utils.logic compound container ── */
+    {
+      selector: 'node[id="logic_pkg"]',
+      style: {
+        'background-color'   : '#f8fafc',
+        'background-opacity' : 0.5,
+        'border-color'       : '#64748b',
+        'border-width'       : 2,
+        'border-style'       : 'dashed',
+        'label'              : 'data(label)',
+        'text-valign'        : 'top',
+        'text-halign'        : 'center',
+        'font-size'          : '11px',
+        'font-weight'        : '600',
+        'color'              : '#64748b',
+        'text-outline-width' : 0,
+        'padding'            : '22px',
+      }
+    },
+    /* ── nltk.sem.logic compound container ── */
+    {
+      selector: 'node[id="nltk_pkg"]',
+      style: {
+        'background-color'   : '#f0fdfa',
+        'background-opacity' : 0.5,
+        'border-color'       : '#0d9488',
+        'border-width'       : 2,
+        'border-style'       : 'dashed',
+        'label'              : 'data(label)',
+        'text-valign'        : 'top',
+        'text-halign'        : 'center',
+        'font-size'          : '11px',
+        'font-weight'        : '600',
+        'color'              : '#0d9488',
+        'text-outline-width' : 0,
+        'padding'            : '22px',
+      }
+    },
+    /* ── extra height + label shift for annotated nodes (makes room for LaTeX glyph) ── */
+    {
+      selector: 'node[id="InformationState"], node[id="Expression"], node[id="nltk_Expression"], node[id="Update"], node[id="Program"], node[id="Model"], node[id="Language"], node[id="Sign"], node[id="SyntacticObject"], node[id="SyntheticRule"], node[id="SemanticRule"]',
+      style: {
+        'height'        : '44px',
+        'text-margin-y' : 10,
+      }
+    },
     /* ── highlight on click ── */
     { selector: 'node.highlighted',  style: { 'border-width': 4, 'border-color': '#f0abfc' } },
     { selector: 'node.faded',        style: { 'opacity': 0.2 } },
@@ -218,15 +448,19 @@ const cy = cytoscape({
     { selector: 'edge.highlighted',  style: { 'width': 3, 'opacity': 1 } },
   ],
 
-  layout: {
-    name        : 'dagre',
-    rankDir     : 'TB',
-    nodeSep     : 50,
-    rankSep     : 70,
-    edgeSep     : 20,
-    padding     : 40,
-    animate     : false,
-  },
+  layout: (() => {
+    /* ── To use a fixed layout: ──────────────────────────────────────────
+       1. Run the diagram, drag nodes to desired positions.
+       2. Click "📋 Export positions" — this copies a `fixedPositions`
+          object to your clipboard.
+       3. Paste it below, replacing the existing `const fixedPositions = {}`.
+       4. The layout will automatically switch from dagre → preset.
+    ─────────────────────────────────────────────────────────────────────── */
+    const hasPositions = Object.keys(fixedPositions).length > 0;
+    return hasPositions
+      ? { name: 'preset', positions: node => fixedPositions[node.id()], padding: 40 }
+      : { name: 'dagre', rankDir: 'TB', nodeSep: 50, rankSep: 70, edgeSep: 20, padding: 40, animate: false };
+  })(),
 
   userZoomingEnabled   : true,
   userPanningEnabled   : true,
@@ -253,12 +487,91 @@ cy.on('tap', function(evt) {
 const tip = document.getElementById('tip');
 cy.on('mouseover', 'node', function(evt) {
   const d = evt.target.data();
-  const attrs   = d.attrs.length   ? '<b>Attrs:</b><br>' + d.attrs.join('<br>') : '';
-  const methods = d.methods.length ? '<b>Methods:</b><br>' + d.methods.join('<br>') : '';
-  tip.innerHTML = `<b style="color:#a78bfa">${d.id}</b><br>${[attrs,methods].filter(Boolean).join('<br><br>')}`;
+  const title     = d.label || d.id;
+  const attrs     = d.attrs   && d.attrs.length   ? '<b>Attrs:</b><br>'      + d.attrs.join('<br>')   : '';
+  const methods   = d.methods && d.methods.length ? '<b>Methods:</b><br>'    + d.methods.join('<br>') : '';
+  const subclasses = d.subclasses && d.subclasses.length
+    ? '<b>Subclasses:</b><br>' + d.subclasses.map(s => {
+        let line = `${s.name}: <i>${s.example || '—'}</i>`;
+        if (s.children && s.children.length)
+          line += '<br>' + s.children.map(c => `&nbsp;&nbsp;└ ${c.name}: <i>${c.example || '—'}</i>`).join('<br>');
+        return line;
+      }).join('<br>')
+    : '';
+  tip.innerHTML = `<b style="color:#a78bfa">${title}</b><br>${[attrs,methods,subclasses].filter(Boolean).join('<br><br>')}`;
 });
 cy.on('mouseout', 'node', function() {
   tip.innerHTML = 'Scroll to zoom · Drag canvas to pan';
+});
+
+/* ── LaTeX node annotations ──────────────────────────────────────────── */
+// To annotate a node, add an entry: 'NodeId': 'latex string'
+const annotations = {
+  'InformationState': '\\sigma',
+  'Expression':       '\\varphi',
+  'nltk_Expression':  '\\varphi',
+  'Sign':             'S',
+  'SyntacticObject':  '\\langle\\, S, K, F_0 \\,\\rangle',
+  'Language':         '\\mathcal{L}',
+  'Model':            'M',
+  'Update':           '\\delta',
+  'Program':          '\\Pi',
+  'SyntheticRule':    'F',
+  'SemanticRule':     'G',
+};
+
+const annotationEls = {};
+for (const [nodeId, latex] of Object.entries(annotations)) {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:absolute; z-index:20; pointer-events:none; transform:translateX(-50%);';
+  document.body.appendChild(el);
+  katex.render(latex, el, { throwOnError: false, displayMode: false });
+  annotationEls[nodeId] = el;
+}
+
+function positionAnnotations() {
+  const zoom = cy.zoom();
+  for (const [nodeId, el] of Object.entries(annotationEls)) {
+    const n = cy.getElementById(nodeId);
+    if (!n.length) continue;
+    const rpos         = n.renderedPosition();
+    const scaledMargin = 13 * zoom;
+    el.style.fontSize  = (13 * zoom) + 'px';
+    // widen node if annotation is broader than its current label (+ 20px padding)
+    const annotModelW = (el.offsetWidth / zoom) + 20;
+    if (annotModelW > n.width()) n.style('width', annotModelW + 'px');
+    el.style.left = rpos.x + 'px';
+    el.style.top  = (44 + rpos.y - scaledMargin - el.offsetHeight / 2) + 'px';
+  }
+}
+
+cy.on('layoutstop', positionAnnotations);
+cy.on('pan zoom',   positionAnnotations);
+window.addEventListener('resize', positionAnnotations);
+
+/* ── PNG export button ───────────────────────────────────────────────── */
+document.getElementById('pngBtn').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href     = cy.png({ output: 'blob-promise', bg: '#ffffff', full: true, scale: 2 })
+    .then(blob => {
+      link.href = URL.createObjectURL(blob);
+      link.download = 'idio_uml.png';
+      link.click();
+    });
+});
+
+/* ── Export positions button ─────────────────────────────────────────── */
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const pos = {};
+  cy.nodes().forEach(n => {
+    pos[n.id()] = { x: Math.round(n.position('x')), y: Math.round(n.position('y')) };
+  });
+  const code = 'const fixedPositions = ' + JSON.stringify(pos, null, 2) + ';';
+  navigator.clipboard.writeText(code).then(() => {
+    const btn = document.getElementById('exportBtn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = '📋 Export positions', 2000);
+  });
 });
 </script>
 </body>

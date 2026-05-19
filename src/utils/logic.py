@@ -1,13 +1,11 @@
-"""
-**Note: Adapted from the materials accompanying the book:
-'Mathematical Logic through Python' by Gonczarowski and Nisan,
-Cambridge University Press. Book site: www.LogicThruPython.org
-(c) Yannai A. Gonczarowski and Noam Nisan, 2017-2022
+# Adapted from the materials accompanying the book:
+# 'Mathematical Logic through Python' by Gonczarowski and Nisan, Cambridge University Press. 
+# www.LogicThruPython.org
+# (c) Yannai A. Gonczarowski and Noam Nisan, 2017-2022
 
-Solutions used here are the work of Harris J. Bolus. Accessed July 23, 2024.
-https://github.com/hjbolus/Mathematical-Logic-Through-Python
+# Class structures adapted from a solution set by Harris J. Bolus. Accessed July 23, 2024.
+# https://github.com/hjbolus/Mathematical-Logic-Through-Python
 
-"""
 
 from __future__ import annotations
 from functools import lru_cache
@@ -15,7 +13,6 @@ from typing import AbstractSet, Mapping, Optional, Sequence, Set, Tuple, Union, 
 from utils.tools import frozen, frozendict, memoized_parameterless_method
 
 import re
-import copy
 
 class __prefix_with_index_sequence_generator:
     """ A generator for a sequence of the form 'z1', 'z2', 'z3', ..., where the
@@ -149,8 +146,16 @@ def is_propositional_constant(string: str) -> bool:
     """
     return string == 'T' or string == 'F'
 
+class Expression:
+    """Abstract base for all symbolic expression types in the logic module.
+
+    Subclasses: `PropositionalFormula`, `Term`, `Formula`.
+    """
+    pass
+
+
 @frozen
-class PropositionalFormula:
+class PropositionalFormula(Expression):
     """An immutable propositional formula in tree representation, composed from
     variable names, and operators applied to them.
 
@@ -700,7 +705,7 @@ def separate_function_or_relation_name(string: str) -> Tuple:
     return string[:counter], *separate_bracketed_formula(string[counter:])
 
 @frozen
-class Term:
+class Term(Expression):
     """An immutable predicate-logic term in tree representation, composed from
     variable names and constant names, and function names applied to them.
 
@@ -987,7 +992,7 @@ def is_quantifier(string: str) -> bool:
     return string == 'A' or string == 'E'
 
 @frozen
-class Formula:
+class Formula(Expression):
     """An immutable predicate-logic formula in tree representation, composed
     from relation names applied to predicate-logic terms, and operators and
     quantifications applied to them.
@@ -1817,12 +1822,6 @@ class Model(Generic[T]):
 
 
 
-
-### DEPRECATED CLASSESS ###
-## - Expression
-## - Entity
-## - Property
-## - Abstract
 
 # def is_abstract(string: str) -> bool:
     # return re.search('^(\^\w+\s)+\.', string) != None

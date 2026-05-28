@@ -6,7 +6,7 @@
 from IPython.display import display, HTML
 from matplotlib import font_manager
 from phonetic_manipulation import phonetic_manipulation
-from typing import Any, Callable, Dict, List, Iterator, Sequence, Set, Tuple, Type, TypeVar, cast
+from typing import Any, Callable, Dict, List, Iterator, Sequence, Set, Tuple, Type, TypeVar, Union, cast
 from collections.abc import Sequence as ABCSequence
 from utils.tools import memoized_parameterless_method, contains_subsequence, replace_subsequences, flatten_list, get_list_depth, tuple_to_tree
 from anytree import Node, RenderTree
@@ -127,7 +127,7 @@ class Feature():
             The standard string representation of the syntactic feature.
         """
 
-        return(f'<Feature> {self.marker}')
+        return(f'<{self.marker}>')
 
     def __eq__(self, other):
         if isinstance(other, Feature):
@@ -142,27 +142,12 @@ FeatureSet = Set[Feature]
 
 # # # ===== PUBLIC OBJECTS ===== # # #
 
-# TODO: .rules() -> gets all rules after setup complete
 class PublicObject:
-    """An idealized object which is understood to play a role in some syntactic schema. This includes `Phoneme`, `Lexeme` (`Morpheme`/`Word`), `PhraseStructure`, and `Sentence` objects. Defined by a triple of objects:
-
-        < S, K, F >
-
-    S = The sign which represents it
-    K = The set of features
-    F = The set of syntactic rules governing its construction
-
-    This framework, which considers the constituents of words as taking part in the same mechanism as the constituents of sentences, tends away from the lexicalist hypothesis of Chomsky (1970).
+    """An idealized object which is understood to play a role in some synthetic schema. This includes all signs and syntactic objects.
 
     Attributes:
-        marker (`str`):                     Unique symbolic identifier for the syntactic object.
-        language (`Language`):              The language-conditions under which the object is intuited.
-        sign (`Sign`):                      The physical sign representing the object.
-        features (`FeatureSet`):   Syntactic features pertaining to the object.
-
-    Methods:
-        rules():                                Syntactic rules governing the utilization of the object.
-
+        marker (`str`):         Unique symbolic identifier for the object.
+        language (`Language`):  The language-conditions under which the object is intuited.
 
     """
 
@@ -170,12 +155,9 @@ class PublicObject:
         """Initializes a `PublicObject`.
 
         Parameters:
-            marker: String symbolic marker for the syntactic object.
+            marker: Symbolic marker for the object.
         """
         self.marker = marker
-
-        # Phonemes, Lexemes, PhraseStructure, Sentence -> use class initializers
-        self.sign, self.features = None, None
 
 
     @memoized_parameterless_method
@@ -186,7 +168,7 @@ class PublicObject:
             The standard string representation of the lexeme.
         """
 
-        return(f'<PublicObject> {self.marker}')
+        return(f'PublicObject | {self.marker}')
 
 
 class Sign(PublicObject):
@@ -194,7 +176,7 @@ class Sign(PublicObject):
 
     Attributes:
         _id (`str`):            Unique identifier for the syntactic object.
-        _qualisign (`str`):     The manner of presentation in which the sign is displayed.
+        qualisign (`str`):     The manner of presentation in which the sign is displayed.
 
     Methods:
         (None)
@@ -206,7 +188,7 @@ class Sign(PublicObject):
 
         Attributes:
             _id:            The unique identifier for the `Sign` object
-            _qualisign:     The quality or mode of presentation that a sign embodies
+            qualisign:     The quality or mode of presentation that a sign embodies
                 {'VERBAL', 'WRITTEN'}, default 'WRITTEN'
 
         """
@@ -214,10 +196,10 @@ class Sign(PublicObject):
         super().__init__(marker=_id)
         self._id = _id
 
-        self._qualisign = qual
+        self.qualisign = qual
         if qual != 'VERBAL':
             if qual in {'WRITTEN'}:
-                self._qualisign = qual
+                self.qualisign = qual
             else:
                 raise ValueError('Invalid type specification')
         
@@ -229,7 +211,7 @@ class Sign(PublicObject):
             The standard string representation of the sign.
         """
         
-        return(f'<Sign> ({self._qualisign}) {self._id}') 
+        return(f'Sign | ({self.qualisign}) {self._id}')
         
 
 class SpeechAct(Sign):
@@ -256,7 +238,7 @@ class SpeechAct(Sign):
             The standard string representation of the utterance.
         """
 
-        return(f'<SpeechAct> #{self._id}') 
+        return(f'SpeechAct | #{self._id}')
  
 
 # # # ===== ORTHOGRAPHY ===== # # #
@@ -266,33 +248,45 @@ class Letter(Sign):
     """A symbol representing one or more specific sounds (phonemes) in a language.
 
     Attributes:
-        token (`str`):                      Unique lookup string to easily access a letter from the standard QWERTY keyboard.
-        phonemic (`str`):                   X-SAMPA string denoting the standard phonetic pronunciation of the letter.
-        upper (`str`):                      The uppercase character-form of a letter.
-        lower (`str`):                      The lowercase character-form of a letter.        
+        _id (`int`):                            Unique integer identifier for the letter.
+        token (`str`):                          Unique lookup string to easily access a letter from the standard QWERTY keyboard.
+        phonemes (`Tuple[Phoneme, ...]`):        The `Phoneme` objects this letter may represent, in order of frequency.
+        upper (`str`):                          The uppercase character-form of a letter.
+        lower (`str`):                          The lowercase character-form of a letter.
 
-        
     Methods:
-        is_digraph():                       Checks if the letter is a digraph.
-        is_trigraph():                      Checks if the letter is a trigraph.
-        is_nonstandard():                   Checks if the letter is a non-standard character.
+        is_digraph():                           Checks if the letter is a digraph.
+        is_trigraph():                          Checks if the letter is a trigraph.
+        is_nonstandard():                       Checks if the letter is a non-standard character.
 
 
     """
-    
-    def __init__(self, token: str, phonemic: str=None, upper: str=None, lower: str=None):
+
+    def __init__(self, _id=None, token: str=None, phonemes=None, upper: str=None, lower: str=None):
         """Initializes a `Letter` object.
 
         Parameters:
-            _letter_id: unique identifier for letter.
-            ref: lookup string for the letter
-            upper: XSAMPA representation of the phoneme.
-            descr: phonetic pronunciation description of the sound.
+            _id:        Unique integer identifier for the letter.
+            token:      Lookup string for the letter (e.g. ``'a'``).
+            phonemes:   X-SAMPA string, comma-separated X-SAMPA string, or sequence of X-SAMPA
+                        strings / ``Phoneme`` objects representing the sounds this letter may make.
+                        The first entry is treated as the primary (default) pronunciation.
+            upper:      Comma-separated hex Unicode codepoints for the uppercase form. Defaults to
+                        ``token.upper()``.
+            lower:      Comma-separated hex Unicode codepoints for the lowercase form. Defaults to
+                        ``token.lower()``.
         """
         super().__init__()
-        
+
+        self._id = _id
         self.token = token
-        self.phonemic = phonemic
+
+        if phonemes is None:
+            self.phonemes: Tuple[Phoneme, ...] = ()
+        elif isinstance(phonemes, str):
+            self.phonemes = tuple(Phoneme(x.strip()) for x in phonemes.split(','))
+        else:
+            self.phonemes = tuple(p if isinstance(p, Phoneme) else Phoneme(p) for p in phonemes)
         
         if upper: ## (certain letters in some languages only possess a lowercase form)
         
@@ -319,7 +313,7 @@ class Letter(Sign):
             The standard string representation of the letter.
         """
         
-        return(f'{self.upper} {self.lower}')
+        return(f'Letter | {self.upper} {self.lower}')
         
     def is_digraph(self) -> bool:
         """Checks if the letter is a digraph.
@@ -357,12 +351,11 @@ class Alphabet:
     Attributes:
         data (`pd.DataFrame`):      The phonological inventory datastructure
         letters (`dict[Letter]`):   The set containing all `Letter` objects used in the language
-    
+
     Methods:
         get():                      Look up a letter of the alphabet based on its reference string.
         show():                     Display the tabular representation of the phonemic inventory.
-        spell():                    Return the spelling of some given input, either as a string or list of `Letter` objects.
-        
+
     """
     
     def __init__(self, data: pd.DataFrame):
@@ -371,20 +364,19 @@ class Alphabet:
         Parameters:
             data: the dataset of all phonemes used in the language.
         """
-        self._data_ = data
+        self._data = data
         
         # Create the inventory of `Phoneme` objects, each being accessible by its X-SAMPA code
         self.letters: SymbolicInventory = {}
-        for key, row in self._data_.iterrows():
-            _id, _ref, _sound, _upper, _lower = row.values
-            l = Letter(_id, _ref, _sound, _upper, _lower)
+        for key, row in self._data.iterrows():
+            _ref, _sound, _upper, _lower = row.values
+            l = Letter(token=_ref, phonemes=_sound, upper=_upper, lower=_lower)
             self.letters[_ref] = l
-            self._data_.loc[key, 'LetterObject'] = l
-        
-        # Reorder data structure columns 
-        cols = ['_letterDID', 'LetterName', 'SoundXSAMPA', 'UpperCaseUnicode',
-       'LowerCaseUnicode', 'LetterObject']
-        self._data_ = self._data_[cols]
+            self._data.loc[key, 'LetterObject'] = l
+
+        # Reorder data structure columns
+        cols = ['Marker', 'SoundXSAMPA', 'UpperCaseUnicode', 'LowerCaseUnicode', 'LetterObject']
+        self._data = self._data[cols]
             
     def get(self, ref) -> Letter:
         """Gets the letter designated by a given reference string.
@@ -395,89 +387,48 @@ class Alphabet:
         return(self.letters[ref])
         
     def show(self):
-        """Display the tabular representation of the phonemic inventory.
-        """
-        
-        # TODO: Modify this to show a tab-spaced text block with IPA symbols using individual `Phoneme` objects. 
-        # For now, just make sure we can read the data correctly
-        display(self._data_)
-    
-    
-    #TODO: Build out logic for `Word` input.
-    def spell(self, _input, casing='lower', fmt='str'):
-        """
-        Spells out a `Morpheme`, `Lexeme` or `Word` object, given a specified alphabet and casing type.
-        **Note: We take the Python string type as basic within the framework of this model.
+        """Display the alphabet as a grid of letter cards, each showing the uppercase
+        form, lowercase form, and IPA rendering of every associated sound.
 
-        Parameters:
-            _input: `Word`, `Lexeme` or `Morpheme` object t be spelled out
-            casing: {'lower', 'upper', 'title'}, default 'lower'
-            fmt: {'str', 'Letter'}, default 'str'
-            
-        Returns:
-            A representation of the morpheme using the specified alphabet.
+        Display style inspired by the alphabet charts at omniglot.com (Simon Ager).
         """
-        
-        if isinstance(_input, Morpheme):
-            # Preprocess _input_content string (capture digraphs)
-            content = _input._input_content
-            _DIGRAPHS_ = [f'{l.lower}(?!ʼ)' for l in self.letters.values() if l.is_digraph()]
-            _TRIGRAPHS_ = [l.lower for l in self.letters.values() if l.is_trigraph()]
-            _NONSTANDARD_ = [l.lower for l in self.letters.values() if l.is_nonstandard()]
-            
-            ## ----- DEBUGGING
-            ## print(_TRIGRAPHS_+_DIGRAPHS_)
-            
-            found_multichar = []
-            for substring in (_TRIGRAPHS_+_DIGRAPHS_):
-                if re.search(substring, content):
-                    s = re.search(substring, content).group()
-                    found_multichar.append(s)
-                    content = re.sub(s,'_'+s+'_', content) # insert '_' char around all digraphs, ex: 'sjø' -> '_sj_ø'
-            
-            ## ----- DEBUGGING
-            ## print(found_multichar)
-            ## print(content)
-                
-            # Split _input_content string into individual substrings specifying `Letter` object references
-            letter_refs = [r for r in content.split('_') if len(r) > 0] # split the string by the '_' character and drop any empty strings, ex: '_sj_ø' -> ['sj', 'ø']
-            letter_refs = [j for sub in [list(r) if not r in found_multichar else [r] for r in letter_refs] for j in sub] # split all list elements into individual characters, except digraphs, ex: ['ng', 'ai'] -> ['ng', 'a', 'i']
-            letter_refs = [r if not r in _NONSTANDARD_ else [a.ref for a in self.letters.values() if a.lower == r][0] for r in letter_refs] # if a non-standard character, search the alphabet for the reference key corresponding to it, and sub it in here, ex: ['sj', 'ø'] -> ['sj', 'o/']
-            
-            # Create `Letter` objects 
-            # *Exception for the null suffix (empty set character U+2205)
-            letters = [self.get(r) if r != _NULL_ else _NULL_ for r in letter_refs]
-            
-            if fmt == 'str':
-            
-                # Return a string of the appropriate case form of each letter object according to the casing specified
-                # *Exception for the null suffix (empty set character U+2205)
-                # TODO: Implement casing logic
-                return(''.join([l.lower for l in letters if l != _NULL_]))
-            
-            elif fmt == 'Letter':
-                
-                return(letters)
-                
-            else:
-                raise KeyError(f"Unsupported output format: <{fmt}>") 
-        
-        elif isinstance(_input, Lexeme):
-            return(''.join([self.spell(m) for m in _input.morphemes]))
-            
-        elif isinstance(_input, Word):
-            return('###')
-        
-        else:
-            raise TypeError("Unsupported type") 
+        from IPython.display import display, HTML
+
+        card_style = (
+            'display:inline-flex;flex-direction:column;align-items:center;'
+            'padding:5px 8px;margin:2px;min-width:44px;background:transparent;vertical-align:top;'
+        )
+        cells = []
+        for letter in self.letters.values():
+            sounds = '[' + '/'.join(p.ipa for p in letter.phonemes) + ']' if letter.phonemes else '—'
+            cells.append(
+                f'<div style="{card_style}">'
+                f'<span style="font-size:20px;font-weight:600;line-height:1.3">'
+                f'{letter.upper}&nbsp;{letter.lower}</span>'
+                f'<span style="font-size:13px;margin-top:3px;font-family:serif;'
+                f'line-height:1.5;text-align:center">{sounds}</span>'
+                f'</div>'
+            )
+
+        row = lambda sl: (
+            '<div style="display:flex;flex-wrap:nowrap;gap:2px;margin-bottom:4px">'
+            + ''.join(sl) + '</div>'
+        )
+        html = (
+            '<div style="font-family:sans-serif">'
+            + row(cells[:10]) + row(cells[10:20]) + row(cells[20:])
+            + '</div>'
+        )
+        display(HTML(html))
+    
+    
 
 
 
 # # # ===== PHONOLOGY ===== # # #
 
 class Phoneme(SpeechAct):
-    """The vocal conveyor of a single unit of qualitative-semantic meaning, affording the speakers of a language a 
-    certain use-value in context.
+    """A single contrastive sound unit.
 
     Attributes:
     
@@ -506,7 +457,6 @@ class Phoneme(SpeechAct):
             xsampa = xsampa[1:-1]
 
         self.ipa = to_IPA(xsampa)
-        self.features = {self.sign}
         
         
         
@@ -517,8 +467,16 @@ class Phoneme(SpeechAct):
         Returns:
             The standard string representation of the phoneme.
         """
-        return(f'<Phoneme> /{self.ipa}/')
-        
+        return(f'/{self.ipa}/')
+
+    def __eq__(self, other) -> bool:
+        if isinstance(other, Phoneme):
+            return self.xsampa == other.xsampa
+        return False
+
+    def __hash__(self) -> int:
+        return hash(self.xsampa)
+
     def is_consonant(self) -> bool:
         """Checks if the phoneme is a consonant.
 
@@ -548,12 +506,14 @@ class SyntacticObject(PublicObject):
 
         < S, K, F0 >
 
+    S = The sign which represents it
+    K = The set of features
+    F = The set of syntactic rules governing its construction
+
     Attributes:
         sign (`Sign`):              The sign associated with this syntactic object.
         features (`FeatureSet`):    Non-empty set of categorical features defining the object's syntactic category.
-
-    Methods:
-        rules():                    Returns the set of syntactic rules governing this object's utilization (stub).
+        rules (`Set[SyntheticRule]`): Set of synthetic rules that have been applied to produce this object.
 
 
     """
@@ -564,9 +524,7 @@ class SyntacticObject(PublicObject):
             raise ValueError("features must be a non-empty set of Feature instances.")
         self.features = features
         self.sign = sign
-
-    def rules(self):
-        pass
+        self.rules: Set[SyntheticRule] = set()
 
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -576,7 +534,7 @@ class SyntacticObject(PublicObject):
             The standard string representation of the lexeme.
         """
 
-        return(f'<SyntacticObject> {self.marker}')  
+        return(f'SyntacticObject | {self.marker}')
 
 SyntacticChain = List[SyntacticObject] 
 
@@ -607,27 +565,34 @@ class Lexeme(SyntacticObject):
     
     """
     
-    def __init__(self, token: str, features: FeatureSet, sign: Sign = None):
+    def __init__(self, marker: str, features: FeatureSet, token: str = None, sign: Sign = None):
         """Initializes a `Lexeme` object from a morphological gloss string or SyntacticChain.
         """
-        super().__init__(token, features, sign)
+        if token is not None and not token.isascii():
+            raise ValueError(f"token must contain only ASCII characters, got {token!r}")
+        super().__init__(marker, features, sign)
         self.token = token
-        
-    
-    
-    def transcribe(self, transcription='IPA') -> str:
+
+    @memoized_parameterless_method
+    def __repr__(self) -> str:
+        return f'Lexeme | /{self.marker}/'
+
+    def is_word(self) -> bool:
+        return isinstance(self, Word)
+
+    def transcribe(self, fmt='IPA') -> str:
         """The standard phonetic transcription of the lexeme.
-        
+
         Returns:
             The standard transcription string from the sequence of `Phoneme` objects associated with the standard pronunciation of a lexeme.
-            
+
         """
-        if transcription == 'XSAMPA':
+        if fmt == 'XSAMPA':
             return ''.join([p.xsampa for p in self.phonemes])
-        elif transcription == 'IPA':
+        elif fmt == 'IPA':
             return ''.join([p.ipa for p in self.phonemes])
         else:
-            raise ValueError(f"Unsupported transcription system specified: {transcription}")
+            raise ValueError(f"Unsupported transcription system specified: {fmt}")
             
 LexemicSequence = Tuple[Lexeme] 
 
@@ -644,21 +609,15 @@ class Morpheme(Lexeme):
 
     """
     
-    def __init__(self, token: str, features: FeatureSet, sign: Sign = None):
+    def __init__(self, marker: str, features: FeatureSet, token: str = None, sign: Sign = None):
         """Initializes a `Morpheme` object from a gloss string or SyntacticChain.
         """
-        super().__init__(token, features, sign)
-        
-            
-    def __repr__(self) -> str:
-        """Gives string representation of the word.
+        super().__init__(marker, features, token, sign)
 
-        Returns:
-            The standard string representation of the word.
-        """
-        
-        return(f"<Morpheme> `{self.gloss_morphemic}`") 
-        
+    @memoized_parameterless_method
+    def __repr__(self) -> str:
+        return f'/{self.marker}/'
+
 
 MorphemicSequence = Tuple[Morpheme]  
 
@@ -682,25 +641,19 @@ class Word(Lexeme):
     
     """
     
-    def __init__(self, token: str, lexemes: LexemicSequence, features: FeatureSet, sign: Sign = None):
+    def __init__(self, marker: str, lexemes: LexemicSequence, features: FeatureSet, token: str = None, sign: Sign = None):
         """Initializes a `Word` object from a gloss string or SyntacticChain.
         """
 
         assert is_lexemic_sequence(lexemes)
 
-        super().__init__(token, features, sign)
+        super().__init__(marker, features, token, sign)
         self.morphemes = lexemes
 
+    @memoized_parameterless_method
     def __repr__(self) -> str:
-        """Gives string representation of the word.
+        return f'/{self.marker}/'
 
-        Returns:
-            The standard string representation of the word.
-
-        """        
-        return(f"<Word> {self.token}") 
-        
-        
 
 class PhraseStructure(SyntacticObject):
     """An idealized structure containing the hierarchically ordered syntactic elements of a sentence.
@@ -778,7 +731,7 @@ class PhraseStructure(SyntacticObject):
             The standard string representation of the Phrase Structure.
         """
         
-        return(f'<PhraseStructure> {self.token}') 
+        return(f'PhraseStructure | {self.token}')
         
         
     # def compose(self, s1: SyntacticObject, s2: SyntacticObject, features: str, operation: str):
@@ -892,7 +845,7 @@ class Sentence(PhraseStructure):
         Returns:
             The standard string representation of the sentence.
         """
-        return(f"<Sentence> '{' '.join([s.token for s in self.syntactic_chain])}'")
+        return(f"Sentence | '{' '.join([s.token for s in self.syntactic_chain])}'")
 
 
 class SentenceFragment(PhraseStructure):
@@ -930,7 +883,7 @@ class SentenceFragment(PhraseStructure):
         Returns:
             The standard string representation of the sentence fragment.
         """
-        return(f"<SentenceFragment> '{' '.join([s.token for s in self.syntactic_chain])}'")
+        return(f"SentenceFragment | '{' '.join([s.token for s in self.syntactic_chain])}'")
        
  
  
@@ -955,20 +908,25 @@ _SEMANTIC_RULE_VAR_INDEX = 0
 class SemanticRule:
     """A lambda-function describing the application of one expression on another.
 
+    `G0` and `G1` are the pre-defined *structural semantic rules*, which encode the two
+    canonical argument orders (`z(x)(y)` and `z(y)(x)`) used during syntactic merge.
+    Custom `SemanticRule` objects may be defined freely for any other semantic operation.
+
     Attributes:
-        marker (`str`):                    Unique identifier for the rule.
-        expression (`str`):                Specifies the order of application of the logic-functional operation to be carried out.
-        
+        marker (`str`):     Unique identifier for the rule.
+        expression (`str`): Encodes the logic-functional application order.
+
     Methods:
-        apply():                        Applies the rule upon some specified inputs.
+        apply():            Applies the rule to specified inputs.
     """
-    
+
     def __init__(self, marker: str, expression: str):
         """Initializes a `SemanticRule` object from specified input parameters.
 
         Parameters:
-            tag:        Code specifying the shorthand name of the rule
-            formula:    {'f1 f2', 'f2 f1'}, default 'f1 f2', this is the order in which the logical functions associated with the individual elements are applied, one upon the other, with respect to the order in which they appear syntactically within the phrase
+            marker:     Unique identifier string. `'G0'` and `'G1'` are reserved for the
+                        structural semantic rules; any other marker defines a custom rule.
+            expression: NLTK logic string encoding the application order.
         """
         self.marker = marker
 
@@ -977,7 +935,7 @@ class SemanticRule:
         global _SEMANTIC_RULE_VAR_INDEX
         _SEMANTIC_RULE_VAR_INDEX += 1
         expression = re.sub(r'([xyz])0', lambda m: f"{m.group(1)}{_SEMANTIC_RULE_VAR_INDEX}", expression)
-        self.expression = Expression.fromstring(expression)
+        self.expression = NLTKExpression.fromstring(expression)
         
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -987,26 +945,48 @@ class SemanticRule:
             The standard string representation of the semantic rule.
         """
         
-        return(f"<SemanticRule> {self.expression}")
+        return(f"SemanticRule | {self.expression}")
 
-    def apply(self, a: Union[Expression, NLTKExpression], b: Union[Expression, NLTKExpression]) -> NLTKExpression:
-        """Performs the semantic component of the merge-operation by applying this rule's
-        lambda expression to two logical expressions.
+    def apply(self, z: Union[Callable, NLTKExpression], x: Union[Expression, NLTKExpression], y: Union[Expression, NLTKExpression]):
+        """Applies the operative `z` to arguments `x` and `y` according to this rule's order.
 
-            rule.apply(a, b)   →   (λA λB . A(B))(a)(b)
+            G0.apply(z, x, y)   →   z(x)(y)
+            G1.apply(z, x, y)   →   z(y)(x)
+
+        `z` is the head function of the construct. For structural rules (`G0`, `G1`), `z`
+        may be a Python-native callable or an `NLTKExpression`. For custom rules, `z` must
+        be an `NLTKExpression`; the stored lambda then determines the application order via
+        `ApplicationExpression` triple-application and simplification.
 
         Parameters:
-            a: The first `Expression` or `NLTKExpression` argument.
-            b: The second `Expression` or `NLTKExpression` argument.
+            z: The operative — a Python callable (structural rules only) or `NLTKExpression`.
+            x: The first argument — an `Expression` or `NLTKExpression`.
+            y: The second argument — an `Expression` or `NLTKExpression`.
 
         Returns:
-            The simplified result of applying `self.expression` to `a` and `b`.
+            The result of applying `z` to its arguments in the order encoded by this rule.
         """
-        return ApplicationExpression(ApplicationExpression(self.expression, a), b).simplify()
+        if isinstance(z, NLTKExpression):
+            return ApplicationExpression(
+                ApplicationExpression(
+                    ApplicationExpression(self.expression, z), x), y).simplify()
+        elif callable(z):
+            if self.marker == 'G0':
+                return z(x)(y)
+            elif self.marker == 'G1':
+                return z(y)(x)
+            else:
+                raise SemanticMergeError(
+                    f"Python callable operatives are only supported for the structural rules G0 and G1; "
+                    f"pass z as an NLTKExpression for custom rules"
+                )
+        else:
+            raise SemanticMergeError(f"z must be a callable or NLTKExpression, got {type(z).__name__}")
 
 
-G0 = SemanticRule(marker='G0', expression='\A B . A(B)')
-G1 = SemanticRule(marker='G1', expression='\A B . B(A)')
+# Structural semantic rules: the two canonical argument orders for syntactic merge.
+G0 = SemanticRule(marker='G0', expression='\Z x y . Z(x)(y)')
+G1 = SemanticRule(marker='G1', expression='\Z x y . Z(y)(x)')
 
 
 class SyntheticRule:
@@ -1085,7 +1065,7 @@ class SyntaxRule(SyntheticRule):
         Returns:
             The standard string representation of the syntactic rule.
         """
-        return(f"<SyntaxRule> {self.formula}")
+        return(f"SyntaxRule | {self.formula}")
         
         
 
@@ -1180,36 +1160,64 @@ class SyntaxRule(SyntheticRule):
 
 
 class ConstructionRule(SyntheticRule):
-    """A rule governing the synthetic construction of a Lexeme from Phonemes on a sequence-determinate basis.
+    """A rule governing the synthetic construction of a Lexeme from a fixed sequence of Phonemes.
 
     Attributes:
-        category (`FeatureSet`):    The set of categorical features of the `Lexeme` produced by the rule.
+        category (`FeatureSet`):        The set of categorical features of the object produced by the rule.
+        phonemes (`PhonemicSequence`):  The required phoneme sequence for this construction.
+        is_word (`bool`):               If ``True``, the product of ``apply()`` is a ``Word``; otherwise a ``Morpheme``.
+        token (`str`):                  Optional ASCII token override. Defaults to the XSAMPA concatenation of ``phonemes``.
     """
 
-    def __init__(self, category: FeatureSet):
+    def __init__(self, phonemes: Sequence[Phoneme], category: FeatureSet, is_word: bool = False, token: str = None):
+        if token is not None and not token.isascii():
+            raise ValueError(f"token must contain only ASCII characters, got {token!r}")
         super().__init__(category)
+        self.phonemes = tuple(phonemes)
+        self.is_word = is_word
+        self.token = token
 
-    def apply(self, *args: Union[Phoneme, Sequence[Phoneme]]) -> 'Lexeme':
-        """Applies the construction rule to a sequence of `Phoneme` objects, returning a `Lexeme`.
+    @memoized_parameterless_method
+    def __repr__(self) -> str:
+        ipa = ''.join(p.ipa for p in self.phonemes)
+        features = '{' + ','.join(repr(f) for f in self.category) + '}'
+        return f'ConstructionRule | /{ipa}/ → {features}'
 
-        May be called with any ordered sequence of phonemes or individual positional arguments:
+    def apply(self, *args: Union[Phoneme, Sequence[Phoneme]]) -> Union['Word', 'Morpheme', Tuple[Phoneme, ...]]:
+        """Applies the construction rule if the supplied phonemes exactly match the rule's required sequence.
 
-            c.apply([p1, p2, p3])
-            c.apply((p1, p2, p3))
-            c.apply(p1, p2, p3)
+        The supplied phonemes are compared against ``self.phonemes``. If they match exactly, a
+        ``Morpheme`` or ``Word`` is returned depending on ``self.is_word``. If they do not match,
+        the input is returned unchanged — analogous to the behaviour of ``SyntaxRule.apply()``
+        on a feature mismatch.
+
+            F.apply(p1, p2, p3)   →   Morpheme(token)          (match, is_word=False)
+            F.apply(p1, p2, p3)   →   Word([morpheme], ...)     (match, is_word=True)
+            F.apply(p1, p2, p3)   →   (p1, p2, p3)             (no match)
 
         Parameters:
-            *args:  A single `Sequence[Phoneme]` (list, tuple, etc.), or any number of `Phoneme` objects.
+            *args:  A single ``Sequence[Phoneme]`` (list, tuple, etc.), or any number of ``Phoneme`` objects.
 
         Returns:
-            A `Lexeme` whose token is derived from the IPA of the supplied phonemes,
-            with `self.category` as its feature set.
+            A ``Morpheme`` (``is_word=False``) or ``Word`` (``is_word=True``) on a successful match,
+            or the input phoneme tuple unchanged on a mismatch.
         """
-        phonemes: List[Phoneme] = list(args[0]) if len(args) == 1 and isinstance(args[0], ABCSequence) else list(args)
-        token = ''.join(p.ipa for p in phonemes)
-        lexeme = Lexeme(token, self.category)
-        lexeme.phonemes = tuple(phonemes)
-        return lexeme
+        phonemes: Tuple[Phoneme, ...] = tuple(args[0]) if len(args) == 1 and isinstance(args[0], ABCSequence) else tuple(args)
+        if phonemes != self.phonemes:
+            return phonemes
+        ipa = ''.join(p.ipa for p in phonemes)
+        token = self.token if self.token else ''.join(p.xsampa for p in phonemes)
+        morpheme = Morpheme(ipa, self.category, token=token)
+        morpheme.phonemes = self.phonemes
+        morpheme.sign = self.phonemes
+        if self.is_word:
+            word = Word(ipa, [morpheme], self.category, token=token)
+            word.phonemes = self.phonemes
+            word.sign = self.phonemes
+            word.rules.add(self)
+            return word
+        morpheme.rules.add(self)
+        return morpheme
 
 
 class GrammarRule:
@@ -1227,7 +1235,7 @@ class GrammarRule:
         Returns:
             The standard string representation of the semantic rule.
         """
-        return(f'<GrammarRule> ({self.syntactic_rule.__repr__()}  :  {self.semantic_rule.__repr__()})')
+        return(f'GrammarRule | {self.syntactic_rule.__repr__()} : {self.semantic_rule.__repr__()}')
     
     def merge(self, seq: SyntacticChain): 
         """Carries out both aspects of the linguistic merge-operation. The merge operation as 
@@ -1388,7 +1396,7 @@ class Language:
             The standard string representation of the current language model.
         """
         
-        return(f"<Language> {self.name}")
+        return(f"Language | {self.name}")
         
     
     
@@ -1668,11 +1676,11 @@ class Language:
             
             ## if lexicon entry is a basic word, i.e. one containing only one morphemic segment
             if len(morphemic_segments) == 1:
-                morphemes: MorphemicSequence = tuple([Morpheme(token)])
+                morphemes: MorphemicSequence = tuple([Morpheme(token, {features})])
 
             else:
-                morphemes: MorphemicSequence = tuple([Morpheme(t) for t in text_segments])
-            
+                morphemes: MorphemicSequence = tuple([Morpheme(t, {features}) for t in text_segments])
+
             # Base case: Return `Word`
             if is_word:
 
@@ -1833,8 +1841,8 @@ class Language:
         tokens = _input.split(' ') # separate tokens by spaces
         token_gloss_sequences = [w.split('-') for w in tokens]
         
-        _LEXEME_MORPHOCONSTRUCTS_ = [l.morphemes for l in self.lexicon._data_.LexemeObject.values]
-        _LEXEME_MORPHOCONSTRUCTS_DICT_ = {row.Gloss: row.LexemeObject.morphemes for key, row in self.lexicon._data_.iterrows()}
+        _LEXEME_MORPHOCONSTRUCTS_ = [l.morphemes for l in self.lexicon._data.LexemeObject.values]
+        _LEXEME_MORPHOCONSTRUCTS_DICT_ = {row.Gloss: row.LexemeObject.morphemes for key, row in self.lexicon._data.iterrows()}
         
         
         
@@ -1866,7 +1874,7 @@ class Language:
                 ## print(f"...Checking: {morpho_construct}")
                 
                 
-                search_lexicon_result = self.lexicon._data_[self.lexicon._data_.Gloss == '-'.join([m.gloss for m in morpho_construct])]
+                search_lexicon_result = self.lexicon._data[self.lexicon._data.Gloss == '-'.join([m.gloss for m in morpho_construct])]
                 replacement_lexeme = search_lexicon_result.iloc[0]['LexemeObject']
                 
                 ## ----- DEBUGGING
@@ -1899,7 +1907,7 @@ class Language:
         
             
         # create words from syntactic objects
-        words = [Word(token) for token in tokens if self.is_valid_word(token)]
+        words = [Word(token, [], set()) for token in tokens if self.is_valid_word(token)]
         
         if level == 'words':
             return(words)
@@ -1926,7 +1934,8 @@ class Language:
         """
         
         # Line content
-        obj_lang_line = self.alphabet.spell(_input) if _input != self.morphology.get('0') else _NULL_
+        # TODO: replace with SpellingAlphabet.spell() from orthography extension
+        obj_lang_line = (_input.token or _input.marker) if _input != self.morphology.get('0') else _NULL_
         phonetic_line = ''.join([p.ipa for p in self.pronounce(_input)]) if _input != self.morphology.get('0') else _NULL_
         gloss_line = _input.gloss
         
@@ -2101,7 +2110,7 @@ class Proposition:
         self.expression = expression
 
     def __repr__(self) -> str:
-        return f"<Proposition> ⊢ {self.expression}"
+        return f"Proposition | ⊢ {self.expression}"
 
 
 class InformationState:
@@ -2211,7 +2220,7 @@ class InformationState:
                 break
                 
         
-        return(f"<InformationState> t = {self.time}, D = {{{', '.join(dom)}{elipses_1}}}, T = {{{', '.join([str(x) for x in top])}{elipses_top}}}, {chr(int('0393', 16))} = {{{', '.join(prop)}{elipses_2}}}  (#{self._id})")
+        return(f"InformationState | t = {self.time}, D = {{{', '.join(dom)}{elipses_1}}}, T = {{{', '.join([str(x) for x in top])}{elipses_top}}}, {chr(int('0393', 16))} = {{{', '.join(prop)}{elipses_2}}}  (#{self._id})")
     
     
     def attend(self, topic: object):
@@ -2527,17 +2536,25 @@ def load_builtin(item: str) -> object:
         "socrates": {
             "type": "InformationState",
             "args": {}
+        },
+        "alphabet": {
+            "type": "Alphabet",
+            "args": {}
         }
     }
-    
+
     # try:
     _type = objects[item]['type']
     kwargs = objects[item]['args']
-    
-    if _type == 'Language':    
+
+    if _type == 'Language':
         return load(f"{dir}/../language/{item}", **kwargs)
     elif _type == 'InformationState':
         return load_information_state(f"{dir}/../language/eng/models/{item}.json")
+    elif _type == 'Alphabet':
+        csv_path = f"{dir}/../language/demo/ortho/alphabet.csv"
+        data = pd.read_csv(csv_path, dtype=str).fillna('')
+        return Alphabet(data)
     else:
         return None
             

@@ -8,6 +8,7 @@
   <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; background: #ffffff; overflow: hidden; }
@@ -93,7 +94,7 @@ const elements = {
   nodes: [
     /* Semiotics */
     node('Sign',           'semiotics', '_id: str|_qualisign: str',    '__repr__()'),
-    node('Letter',         'ortho',     'token: str|upper: str|lower: str|phonemic: str',
+    node('Letter',         'ortho',     '_id: int|token: str|upper: str|lower: str|phonemes: Tuple[Phoneme]',
                                         'is_digraph()|is_trigraph()|is_nonstandard()'),
     node('Alphabet',       'ortho',     'letters: SymbolicInventory',  'get(ref)|show()|spell(input)'),
     /* Feature */
@@ -105,20 +106,20 @@ const elements = {
     node('Phoneme',        'phonology', 'xsampa: str|ipa: str|features: FeatureSet',
                                         'is_consonant()|is_vowel()'),
     /* Syntax objects */
-    node('SyntacticObject',   'syntax',    'marker: str|sign: Sign|features: FeatureSet', '__repr__()|rules()'),
+    node('SyntacticObject',   'syntax',    'marker: str|sign: Sign|features: FeatureSet|rules: Set[SyntheticRule]', '__repr__()'),
     node('Lexeme',         'syntax',    'token: str',  'transcribe(transcription)'),
-    node('Morpheme',       'syntax',    'token: str',  '__repr__()'),
+    node('Morpheme',       'syntax',    '',  '__repr__()'),
     node('Word',           'syntax',    'morphemes: MorphemicSequence', '__repr__()'),
     node('PhraseStructure','syntax',    'constituents: tuple|chain: SyntacticChain|strata: dict',
                                         'show_tree(level)'),
     node('Sentence',         'syntax',    'syntactic_chain: SyntacticChain|phrase_structure: PhraseStructure', '__repr__()'),
     node('SentenceFragment', 'syntax',    'syntactic_chain: SyntacticChain|phrase_structure: PhraseStructure', '__repr__()'),
     /* Rules */
-    node('SemanticRule',     'rules',     'marker: str|expression: Expression', 'apply(a, b)'),
+    node('SemanticRule',     'rules',     'marker: str|expression: Expression', 'apply(z, x, y)'),
     node('SyntheticRule',    'rules',     'category: FeatureSet', ''),
     node('SyntaxRule',       'rules',     'marker: str|operation: str|constituents: tuple|head: Feature|formula: str',
                                           'apply(seq, marker, strict)|integrate(seq)'),
-    node('ConstructionRule', 'rules',     '', 'apply(*args)'),
+    node('ConstructionRule', 'rules',     'phonemes: PhonemicSequence|is_word: bool|token: str', 'apply(*args)'),
     node('GrammarRule',    'rules',     'marker: str|syntactic_rule: SyntheticRule|semantic_rule: SemanticRule',
                                         'apply(x)|merge(seq)'),
     /* Language */
@@ -221,51 +222,51 @@ const styleRules = layers.map(l => ({
   style: nodeStyle(l),
 }));
 
-/* ── Fixed positions (paste exported output here) ────────────────────── */
+/* ── Fixed positions ────────────────────── */
 const fixedPositions = {
   "Sign": {
-    "x": -1113,
-    "y": 379
+    "x": -953,
+    "y": 618
   },
   "Letter": {
-    "x": -1113,
-    "y": 479
+    "x": -953,
+    "y": 707
   },
   "Alphabet": {
-    "x": -1116,
-    "y": 565
+    "x": -1085,
+    "y": 704
   },
   "Feature": {
     "x": -800,
     "y": 287
   },
   "PublicObject": {
-    "x": -1039,
-    "y": 276
+    "x": -1096,
+    "y": 502
   },
   "SpeechAct": {
-    "x": -799,
-    "y": 675
+    "x": -822,
+    "y": 620
   },
   "Phoneme": {
     "x": -620,
-    "y": 675
+    "y": 623
   },
   "SyntacticObject": {
     "x": -952,
-    "y": 379
+    "y": 378
   },
   "Lexeme": {
-    "x": -803,
-    "y": 575
+    "x": -832,
+    "y": 543
   },
   "Morpheme": {
     "x": -617,
-    "y": 617
+    "y": 573
   },
   "Word": {
-    "x": -631,
-    "y": 556
+    "x": -633,
+    "y": 529
   },
   "PhraseStructure": {
     "x": -806,
@@ -276,12 +277,12 @@ const fixedPositions = {
     "y": 439
   },
   "SentenceFragment": {
-    "x": -620,
-    "y": 500
+    "x": -591,
+    "y": 486
   },
   "SemanticRule": {
-    "x": 8,
-    "y": 293
+    "x": 3,
+    "y": 292
   },
   "SyntheticRule": {
     "x": -434,
@@ -292,24 +293,24 @@ const fixedPositions = {
     "y": 379
   },
   "ConstructionRule": {
-    "x": -437,
-    "y": 611
+    "x": -438,
+    "y": 537
   },
   "GrammarRule": {
-    "x": -192,
+    "x": -227,
     "y": 178
   },
   "Language": {
-    "x": -194,
-    "y": 46
+    "x": -225,
+    "y": 47
   },
   "logic_pkg": {
-    "x": 116,
-    "y": 433
+    "x": 112,
+    "y": 431
   },
   "Expression": {
-    "x": 83,
-    "y": 434
+    "x": 75,
+    "y": 431
   },
   "Model": {
     "x": 166,
@@ -324,16 +325,16 @@ const fixedPositions = {
     "y": 435
   },
   "Update": {
-    "x": 485,
-    "y": 435
+    "x": 295,
+    "y": 300
   },
   "InformationState": {
-    "x": 343,
-    "y": 432
+    "x": 171,
+    "y": 300
   },
   "Program": {
-    "x": 409,
-    "y": 309
+    "x": 240,
+    "y": 177
   }
 };
 
@@ -551,13 +552,29 @@ window.addEventListener('resize', positionAnnotations);
 
 /* ── PNG export button ───────────────────────────────────────────────── */
 document.getElementById('pngBtn').addEventListener('click', () => {
-  const link = document.createElement('a');
-  link.href     = cy.png({ output: 'blob-promise', bg: '#ffffff', full: true, scale: 2 })
-    .then(blob => {
-      link.href = URL.createObjectURL(blob);
-      link.download = 'idio_uml.png';
-      link.click();
+  const cyEl = document.getElementById('cy');
+  const rect = cyEl.getBoundingClientRect();
+
+  // html2canvas captures the live DOM — Cytoscape canvas + KaTeX overlays together
+  html2canvas(document.body, {
+    backgroundColor: '#ffffff',
+    scale: 2,
+    x: rect.left,
+    y: rect.top,
+    width:  rect.width,
+    height: rect.height,
+    windowWidth:  document.documentElement.clientWidth,
+    windowHeight: document.documentElement.clientHeight,
+    useCORS: true,
+  }).then(canvas => {
+    canvas.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href     = URL.createObjectURL(blob);
+      a.download = 'idio_uml.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     });
+  });
 });
 
 /* ── Export positions button ─────────────────────────────────────────── */

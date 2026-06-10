@@ -151,7 +151,26 @@ class Expression:
 
     Subclasses: `PropositionalFormula`, `Term`, `Formula`.
     """
-    pass
+
+    @staticmethod
+    def parse(string: str) -> 'Expression':
+        """Parses the given string into a `Term` or `Formula`.
+
+        Dispatches to `Term.parse` if the string begins with a constant,
+        variable, or function name and contains no ``=`` (i.e. is not an
+        equality formula). Dispatches to `Formula.parse` in all other cases.
+
+        Parameters:
+            string: string to parse.
+
+        Returns:
+            A `Term` or `Formula` whose string representation is the given string.
+        """
+        sample = string[0]
+        if is_constant(sample) or is_variable(sample) or is_function(sample):
+            if '=' not in string:
+                return Term.parse(string)
+        return Formula.parse(string)
 
 
 @frozen
@@ -562,10 +581,10 @@ class PropositionalFormula(Expression):
 """
 Understands the following constraints on the initial letters used to define Terms:
     
-    0-9, a-e, t:                            constants 
+    0-9, a-e, t:                            constants
     u-z:                                    variables
-    f-t:                                    functions
-    _, F-T, phi, psi, xi, zeta, eta:        relations
+    f-s:                                    functions
+    _, F-T:                                 properties
 
 """  
 
@@ -615,7 +634,7 @@ def is_variable(string: str) -> bool:
     Returns:
         ``True`` if the given string is a variable name, ``False`` otherwise.
     """
-    return string[0] >= 'u' and string[0] <= 'z' and string.isalnum() and string not in _GREEKS_.keys()
+    return string[0] >= 'u' and string[0] <= 'z' and string.isalnum()
 
 def is_term(string: str) -> bool:
     return is_constant(string) or is_variable(string)
@@ -630,24 +649,23 @@ def is_function(string: str) -> bool:
     Returns:
         ``True`` if the given string is a function name, ``False`` otherwise.
     """
-    return string[0] >= 'f' and string[0] <= 't' and string.isalnum() and string not in _GREEKS_.keys()
+    return string[0] >= 'f' and string[0] <= 's' and string.isalnum()
 
-@lru_cache(maxsize=100) # Cache the return value of is_relation
-def is_relation(string: str) -> bool:
-    """Checks if the given string is a relation name.
+@lru_cache(maxsize=100) # Cache the return value of is_property
+def is_property(string: str) -> bool:
+    """Checks if the given string is a property name.
 
     Parameters:
         string: string to check.
 
     Returns:
-        ``True`` if the given string is a relation name, ``False`` otherwise.
+        ``True`` if the given string is a property name, ``False`` otherwise.
     """
     return ((string[0] >= 'F' and string[0] <= 'T') and string.isalnum()) \
-        or string[0] == '_' \
-        or string.lower() in _GREEKS_.keys()
+        or string[0] == '_'
 
-def separate_relation_name(string: str) -> Tuple:
-    assert string and is_relation(string[0]), print(f'{string} does not start with a relation name')
+def separate_property_name(string: str) -> Tuple:
+    assert string and is_property(string[0]), print(f'{string} does not start with a property name')
     counter = 0
     while string[counter].isalnum():
         counter += 1
@@ -1037,7 +1055,7 @@ class Formula(Expression):
                 a binary operator; the statement to be quantified by the root,
                 if the root is a quantification.
         """
-        if is_equality(root) or is_relation(root):
+        if is_equality(root) or is_property(root):
             # Populate self.root and self.arguments
             assert isinstance(arguments_or_first_or_variable, Sequence) and not isinstance(arguments_or_first_or_variable, str)
             if is_equality(root):
@@ -1077,7 +1095,7 @@ class Formula(Expression):
         if is_equality(root):
             return f'{self.arguments[0].__repr__()}{root}{self.arguments[1].__repr__()}'
 
-        elif is_relation(root):
+        elif is_property(root):
             return f'{root}({",".join([argument.__repr__() for argument in self.arguments])})'
 
         elif is_unary(root):
@@ -1135,16 +1153,7 @@ class Formula(Expression):
             that entire name (and not just a part of it, such as ``'f(y)=x1'``).
         """
         
-        # CW: Added functionality to recognize greek letters as relation names
-        greeks_pattern = r'^('+'|'.join([l for l in _GREEKS_.keys()])+')'
-        if re.search(greeks_pattern, string):
-            sample = re.search(greeks_pattern, string).group()
-            
-        else:
-            sample = string[0]
-            
-        ### DEBUG ###
-        # print(f"> sample = {sample}")
+        sample = string[0]
         
         if is_constant(sample) or is_variable(sample) or is_function(sample):            
             first, suffix = separate_term(string)
@@ -1152,7 +1161,7 @@ class Formula(Expression):
             second, suffix = separate_term(suffix[1:])
             formula = Formula('=', [Term.parse(first), Term.parse(second)])
 
-        elif is_relation(sample):
+        elif is_property(sample):
             relation_name, args, suffix = separate_function_or_relation_name(string)
             arg_suffix = args[1:-1]
             arg_list = []
@@ -1220,7 +1229,7 @@ class Formula(Expression):
         elif is_binary(root):
             return Formula.constants(self.first) | Formula.constants(self.second)
 
-        elif is_equality(root) or is_relation(root):
+        elif is_equality(root) or is_property(root):
             constants = set()
             for argument in self.arguments:
                 constants = constants | Term.constants(argument)
@@ -1243,7 +1252,7 @@ class Formula(Expression):
         elif is_binary(root):
             return Formula.variables(self.first) | Formula.variables(self.second)
 
-        elif is_equality(root) or is_relation(root):
+        elif is_equality(root) or is_property(root):
             variables = set()
             for argument in self.arguments:
                 variables = variables | Term.variables(argument)
@@ -1268,7 +1277,7 @@ class Formula(Expression):
         elif is_binary(root):
             return Formula.free_variables(self.first) | Formula.free_variables(self.second)
 
-        elif is_equality(root) or is_relation(root):
+        elif is_equality(root) or is_property(root):
             free_variables = set()
             for argument in self.arguments:
                 free_variables = free_variables | Term.variables(argument)
@@ -1292,7 +1301,7 @@ class Formula(Expression):
         elif is_binary(root):
             return Formula.bound_variables(self.first) | Formula.bound_variables(self.second)
 
-        elif is_equality(root) or is_relation(root):
+        elif is_equality(root) or is_property(root):
             return set()
 
         # Personal task
@@ -1315,33 +1324,33 @@ class Formula(Expression):
         elif is_binary(root):
             return Formula.functions(self.first) | Formula.functions(self.second)
 
-        elif is_equality(root) or is_relation(root):
+        elif is_equality(root) or is_property(root):
             functions = set()
             for argument in self.arguments:
                 functions = functions | Term.functions(argument)
             return functions
         # Harris J. Bolus - Task 7.6d
 
-    def relations(self) -> Set[Tuple[str, int]]:
-        """Finds all relation names in the current formula, along with their
+    def properties(self) -> Set[Tuple[str, int]]:
+        """Finds all property names in the current formula, along with their
         arities.
 
         Returns:
-            A set of pairs of relation name and arity (number of arguments) for
-            all relation names used in the current formula.
+            A set of pairs of property name and arity (number of arguments) for
+            all property names used in the current formula.
         """
         root = self.root
-        if is_relation(root):
+        if is_property(root):
             return {(root, len(self.arguments))}
 
         elif is_quantifier(root):
-            return Formula.relations(self.statement)
+            return Formula.properties(self.statement)
 
         elif is_unary(root):
-            return Formula.relations(self.first)
+            return Formula.properties(self.first)
 
         elif is_binary(root):
-            return Formula.relations(self.first) | Formula.relations(self.second)
+            return Formula.properties(self.first) | Formula.properties(self.second)
 
         return set()
         # Harris J. Bolus - Task 7.6e
@@ -1362,12 +1371,12 @@ class Formula(Expression):
         elif is_binary(root):
             return Formula.quantifiers(self.first) | Formula.quantifiers(self.second)
 
-        elif is_equality(root) or is_relation(root):
+        elif is_equality(root) or is_property(root):
             return set()
         # personal task
 
     def __len__(self) -> int:
-        return len(self.constants()) + len(self.variables()) + len(self.quantifiers()) + len(self.functions()) + len(self.relations())
+        return len(self.constants()) + len(self.variables()) + len(self.quantifiers()) + len(self.functions()) + len(self.properties())
         # personal task
 
     def substitute(self, substitution_map: Mapping[str, Term],
@@ -1440,7 +1449,7 @@ class Formula(Expression):
                         self.first.substitute(substitution_map, forbidden_variables),
                         self.second.substitute(substitution_map, forbidden_variables))
 
-            elif is_relation(root) or is_equality(root):
+            elif is_property(root) or is_equality(root):
                 formula = Formula(root,
                         [argument.substitute(substitution_map, forbidden_variables) for argument in self.arguments])
 
@@ -1499,7 +1508,7 @@ class Formula(Expression):
                 substitution_map.update(substitution_map2)
             formula = PropositionalFormula(root, first, second)
 
-        elif is_relation(root) or is_equality(root) or is_quantifier(root):
+        elif is_property(root) or is_equality(root) or is_quantifier(root):
             if self in substitution_map.values():
                 for _tuple in substitution_map.items():
                     if self in _tuple:
@@ -1567,7 +1576,7 @@ class Formula(Expression):
 
 # ===== MODEL SEMANTICS
 
-#: A generic type for a universe element in a model.
+#: A generic type for a objects element in a model.
 T = TypeVar('T')
 
 @frozen
@@ -1575,59 +1584,59 @@ class Model(Generic[T]):
     """An immutable model for predicate-logic constructs.
 
     Attributes:
-        universe (`~typing.FrozenSet`\\[`T`]): the set of elements to which
+        objects (`~typing.FrozenSet`\\[`T`]): the set of elements to which
             terms can be evaluated and over which quantifications are defined.
         constant_interpretations (`~typing.Mapping`\\[`str`, `T`]): mapping from
-            each constant name to the universe element to which it evaluates.
-        relation_arities (`~typing.Mapping`\\[`str`, `int`]): mapping from
+            each constant name to the objects element to which it evaluates.
+        property_arities (`~typing.Mapping`\\[`str`, `int`]): mapping from
             each relation name to its arity, or to ``-1`` if the relation is the
             empty relation.
-        relation_interpretations (`~typing.Mapping`\\[`str`, `~typing.AbstractSet`\\[`~typing.Tuple`\\[`T`, ...]]]):
+        property_interpretations (`~typing.Mapping`\\[`str`, `~typing.AbstractSet`\\[`~typing.Tuple`\\[`T`, ...]]]):
             mapping from each n-ary relation name to argument n-tuples (of
-            universe elements) for which the relation is true.
+            objects elements) for which the relation is true.
         function_arities (`~typing.Mapping`\\[`str`, `int`]): mapping from
             each function name to its arity.
         function_interpretations (`~typing.Mapping`\\[`str`, `~typing.Mapping`\\[`~typing.Tuple`\\[`T`, ...], `T`]]):
             mapping from each n-ary function name to the mapping from each
-            argument n-tuple (of universe elements) to the universe element that
+            argument n-tuple (of objects elements) to the objects element that
             the function outputs given these arguments.
     """
-    universe: FrozenSet[T]
+    objects: FrozenSet[T]
     constant_interpretations: Mapping[str, T]
-    relation_arities: Mapping[str, int]
-    relation_interpretations: Mapping[str, AbstractSet[Tuple[T, ...]]]
+    property_arities: Mapping[str, int]
+    property_interpretations: Mapping[str, AbstractSet[Tuple[T, ...]]]
     function_arities: Mapping[str, int]
     function_interpretations: Mapping[str, Mapping[Tuple[T, ...], T]]
 
-    def __init__(self, universe: AbstractSet[T],
+    def __init__(self, objects: AbstractSet[T],
                  constant_interpretations: Mapping[str, T],
-                 relation_interpretations:
+                 property_interpretations:
                  Mapping[str, AbstractSet[Tuple[T, ...]]],
                  function_interpretations:
                  Mapping[str, Mapping[Tuple[T, ...], T]] = frozendict()):
-        """Initializes a `Model` from its universe and constant, relation, and
+        """Initializes a `Model` from its objects and constant, relation, and
         function name interpretations.
 
         Parameters:
-            universe: the set of elements to which terms are to be evaluated
+            objects: the set of elements to which terms are to be evaluated
                 and over which quantifications are to be defined.
             constant_interpretations: mapping from each constant name to a
-                universe element to which it is to be evaluated.
-            relation_interpretations: mapping from each relation name that is to
+                objects element to which it is to be evaluated.
+            property_interpretations: mapping from each relation name that is to
                 be the name of an n-ary relation, to the argument n-tuples (of
-                universe elements) for which the relation is to be true.
+                objects elements) for which the relation is to be true.
             function_interpretations: mapping from each function name that is to
                 be the name of an n-ary function, to a mapping from each
-                argument n-tuple (of universe elements) to a universe element
+                argument n-tuple (of objects elements) to a objects element
                 that the function is to output given these arguments.
         """
         for constant in constant_interpretations:
             assert is_constant(constant), print(f'{constant} is not a valid constant name')
-            assert constant_interpretations[constant] in universe, print(f'the constant {constant_interpretations[constant]} is not in the domain')
-        relation_arities = {}
-        for relation in relation_interpretations:
-            assert is_relation(relation), print(f'{relation} is not a valid relation')
-            relation_interpretation = relation_interpretations[relation]
+            assert constant_interpretations[constant] in objects, print(f'the constant {constant_interpretations[constant]} is not in the domain')
+        property_arities = {}
+        for relation in property_interpretations:
+            assert is_property(relation), print(f'{relation} is not a valid relation')
+            relation_interpretation = property_interpretations[relation]
             if len(relation_interpretation) == 0:
                 arity = -1 # any
             else:
@@ -1636,31 +1645,31 @@ class Model(Generic[T]):
                 for arguments in relation_interpretation:
                     assert len(arguments) == arity
                     for argument in arguments:
-                        assert argument in universe
-            relation_arities[relation] = arity
+                        assert argument in objects
+            property_arities[relation] = arity
         function_arities = {}
         for function in function_interpretations:
-            assert is_function(function), print(f'{function} is not a valid function. Function names must begin with a lowercase letter f-t and must be alphanumeric.')
+            assert is_function(function), print(f'{function} is not a valid function. Function names must begin with a lowercase letter f-s and must be alphanumeric.')
             function_interpretation = function_interpretations[function]
             assert len(function_interpretation) > 0
             some_argument = next(iter(function_interpretation))
             arity = len(some_argument)
             assert arity > 0
-            assert len(function_interpretation) == len(universe)**arity
+            assert len(function_interpretation) <= len(objects)**arity
             for arguments in function_interpretation:
                 assert len(arguments) == arity
                 for argument in arguments:
-                    ## print(argument, universe) ### DEBUG ###
-                    assert argument in universe
-                assert function_interpretation[arguments] in universe
+                    ## print(argument, objects) ### DEBUG ###
+                    assert argument in objects
+                assert function_interpretation[arguments] in objects
             function_arities[function] = arity
 
-        self.universe = frozenset(universe)
+        self.objects = frozenset(objects)
         self.constant_interpretations = frozendict(constant_interpretations)
-        self.relation_arities = frozendict(relation_arities)
-        self.relation_interpretations = \
-            frozendict({relation: frozenset(relation_interpretations[relation])
-                        for relation in relation_interpretations})
+        self.property_arities = frozendict(property_arities)
+        self.property_interpretations = \
+            frozendict({relation: set(property_interpretations[relation])
+                        for relation in property_interpretations})
         self.function_arities = frozendict(function_arities)
         self.function_interpretations = \
             frozendict({function: frozendict(function_interpretations[function])
@@ -1675,17 +1684,17 @@ class Model(Generic[T]):
         Returns:
             A string representation of the current model.
         """
-        return 'Universe=' + str(self.universe) + \
+        return 'Objects=' + str(self.objects) + \
                '; Constant Interpretations=' + \
                str(self.constant_interpretations) + \
-               '; Relation Interpretations=' + \
-               str(self.relation_interpretations) + \
+               '; Property Interpretations=' + \
+               str(self.property_interpretations) + \
                ('; Function Interpretations=' + \
                 str(self.function_interpretations)
                 if len(self.function_interpretations) > 0 else '')
 
     def evaluate_term(self, term: Term,
-                      assignment: Mapping[str, T] = frozendict()) -> T:
+                      assignment: Mapping[str, T] = frozendict()) -> Union[T, None]:
         """Calculates the value of the given term in the current model under the
         given assignment of values to variable names.
 
@@ -1693,17 +1702,21 @@ class Model(Generic[T]):
             term: term to calculate the value of, for the constant and function
                 names of which the current model has interpretations.
             assignment: mapping from each variable name in the given term to a
-                universe element to which it is to be evaluated.
+                objects element to which it is to be evaluated.
 
         Returns:
-            The value (in the universe of the current model) of the given
+            The value (in the objects of the current model) of the given
             term in the current model under the given assignment of values to
             variable names.
         """
-        assert term.constants().issubset(self.constant_interpretations.keys())
-        assert term.variables().issubset(assignment.keys()), print(f'variables in term are {term.variables()}, assignment includes {assignment.keys()}')
-        for function,arity in term.functions():
-            assert function in self.function_interpretations and self.function_arities[function] == arity
+        if not term.constants().issubset(self.constant_interpretations.keys()):
+            return None
+        assert term.variables().issubset(assignment.keys()), \
+            f'variables in term are {term.variables()}, assignment includes {assignment.keys()}'
+        for function, arity in term.functions():
+            if function not in self.function_interpretations or \
+               self.function_arities[function] != arity:
+                return None
         
         root = term.root
         if is_constant(root):
@@ -1717,17 +1730,20 @@ class Model(Generic[T]):
         # Harris J. Bolus - Task 7.7
         
     def evaluate_formula(self, formula: Formula,
-                         assignment: Mapping[str, T] = frozendict()) -> bool:
-        assert formula.constants().issubset(self.constant_interpretations.keys())
+                         assignment: Mapping[str, T] = frozendict()) -> Union[bool, None]:
+        if not formula.constants().issubset(self.constant_interpretations.keys()):
+            return None
         assert formula.free_variables().issubset(assignment.keys()), \
             f'in the formula {formula}, formula.free_variables() is {formula.free_variables()}, assignment.keys() is {assignment.keys()}'
         for function, arity in formula.functions():
-            assert function in self.function_interpretations and \
-                   self.function_arities[function] == arity
-        for relation, arity in formula.relations():
-            assert relation in self.relation_interpretations and \
-                   self.relation_arities[relation] in {-1, arity}
-        
+            if function not in self.function_interpretations or \
+               self.function_arities[function] != arity:
+                return None
+        for property_name, arity in formula.properties():
+            if property_name not in self.property_interpretations or \
+               self.property_arities[property_name] not in {-1, arity}:
+                return None
+
         key = (formula, frozenset(assignment.items()))
         cache = self.formula_cache
         if key in cache:
@@ -1738,8 +1754,8 @@ class Model(Generic[T]):
         root = formula.root
         if is_equality(root):
             result = self.evaluate_term(formula.arguments[0], assignment) == self.evaluate_term(formula.arguments[1], assignment)
-        elif is_relation(root):
-            result = tuple(self.evaluate_term(argument, assignment) for argument in formula.arguments) in self.relation_interpretations[root]
+        elif is_property(root):
+            result = tuple(self.evaluate_term(argument, assignment) for argument in formula.arguments) in self.property_interpretations[root]
         elif is_unary(root):
             result = not self.evaluate_formula(formula.first, assignment)
         elif is_binary(root):
@@ -1763,7 +1779,7 @@ class Model(Generic[T]):
         
         elif is_quantifier(root):
             variable = formula.variable
-            new_assignments = ({variable: value} for value in self.universe)
+            new_assignments = ({variable: value} for value in self.objects)
             truth_values = (self.evaluate_formula(formula.statement, {**assignment, **new_assignment}) for new_assignment in new_assignments)
             if root == 'A':
                 result = all(truth_values)
@@ -1779,7 +1795,7 @@ class Model(Generic[T]):
         
         assert is_quantifier(formula.root), print(f'{formula} is not quantified')
         variable = formula.variable
-        new_assignments = ({variable:value} for value in self.universe)
+        new_assignments = ({variable:value} for value in self.objects)
         truth_values = (({**assignment, **new_assignment}, self.evaluate_formula(formula.statement, {**assignment, **new_assignment})) for new_assignment in new_assignments)
         if value:
             return [i[0] for i in truth_values if i[1]]
@@ -1796,7 +1812,7 @@ class Model(Generic[T]):
 
         Returns:
             ``True`` if each of the given formulas evaluates to true in the
-            current model under any assignment of elements from the universe of
+            current model under any assignment of elements from the objects of
             the current model to the free occurrences of variable names in that
             formula, ``False`` otherwise.
         """
@@ -1806,9 +1822,9 @@ class Model(Generic[T]):
             for function,arity in formula.functions():
                 assert function in self.function_interpretations and \
                        self.function_arities[function] == arity
-            for relation,arity in formula.relations():
-                assert relation in self.relation_interpretations and \
-                       self.relation_arities[relation] in {-1, arity}
+            for property_name, arity in formula.properties():
+                assert property_name in self.property_interpretations and \
+                       self.property_arities[property_name] in {-1, arity}
         new_formulas = set()
         for formula in formulas:
             for free_variable in formula.free_variables():
@@ -1930,10 +1946,10 @@ class Model(Generic[T]):
         # #   - Relations: like P, Q, R, etc.
         
         # # **Note: This one should not use the `Expression` class constructor
-        # if is_function(_input) or is_relation(_input):
+        # if is_function(_input) or is_property(_input):
             # self.symbol = (_input, arity) 
         # else:
-            # raise ValueError("Input must be a valid logical function (f-t) or relation symbol (F-T, initial as '_')!")
+            # raise ValueError("Input must be a valid logical function (f-s) or relation symbol (F-T, initial as '_')!")
 
        
        

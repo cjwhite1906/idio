@@ -178,3 +178,4 @@ Or use the configured launch target `idio-uml` in `.claude/launch.json`.
 - When editing `idio_uml.html`, always update both the node definition **and** any affected edges, height selector, and annotations object together.
 - `language/demo/` contains the canonical demo language (English fragment). Do not modify demo CSVs without considering downstream notebook compatibility.
 - Notebooks live in `dev/` and are not part of the core package.
+- **Always `Read` `dev/notebooks/user_guide.ipynb` immediately before any `NotebookEdit` call to it.** The user makes frequent manual edits between sessions; never assume the previously seen state is current.

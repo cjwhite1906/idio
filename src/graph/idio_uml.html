@@ -107,7 +107,7 @@ const elements = {
                                         'is_consonant()|is_vowel()'),
     /* Syntax objects */
     node('SyntacticObject',   'syntax',    'marker: str|sign: Sign|features: FeatureSet|rules: Set[SyntheticRule]', '__repr__()'),
-    node('Lexeme',         'syntax',    'token: str',  'transcribe(transcription)'),
+    node('LexicalItem',    'syntax',    'token: str',  'transcribe(transcription)'),
     node('Morpheme',       'syntax',    '',  '__repr__()'),
     node('Word',           'syntax',    'morphemes: MorphemicSequence', '__repr__()'),
     node('PhraseStructure','syntax',    'constituents: tuple|chain: SyntacticChain|strata: dict',
@@ -125,7 +125,7 @@ const elements = {
     /* Language */
     node('Language',       'language',
          'name: str|phonology: DataFrame|lexicon: DataFrame|morphology: DataFrame|syntax: DataFrame',
-         'grammar_rule(id)|syntactic_rule(id)|semantic_rule(id)|get_lexeme(token)|get_grammar_rule(token)|get_phonemes(lexeme)|get_features(lexeme)|get_meaning(lexeme)|get_gloss(morpheme)|read_phonemes(text)|parse_syntax(input)|sound_out(input)|show_leipzig(input)'),
+         'get_rule(id)|syntactic_rule(id)|semantic_rule(id)|get_lexical_item(token)|get_phonemes(lexical_item)|get_features(lexical_item)|get_meaning(lexical_item)|get_gloss(morpheme)|read_phonemes(text)|parse_syntax(input)|sound_out(input)|show_leipzig(input)'),
     /* utils.logic (imported package) */
     { data: { id: 'logic_pkg', label: 'utils.logic' } },
     { data: {
@@ -176,9 +176,9 @@ const elements = {
     { data:{ id:'e02', source:'PublicObject',  target:'Sign',               type:'inherit' }},
     { data:{ id:'e02b',source:'SpeechAct',     target:'Phoneme',            type:'inherit' }},
     { data:{ id:'e03', source:'PublicObject',  target:'SyntacticObject',    type:'inherit' }},
-    { data:{ id:'e04', source:'SyntacticObject',  target:'Lexeme',             type:'inherit' }},
-    { data:{ id:'e05', source:'Lexeme',        target:'Morpheme',           type:'inherit' }},
-    { data:{ id:'e06', source:'Lexeme',        target:'Word',               type:'inherit' }},
+    { data:{ id:'e04', source:'SyntacticObject',  target:'LexicalItem',        type:'inherit' }},
+    { data:{ id:'e05', source:'LexicalItem',   target:'Morpheme',           type:'inherit' }},
+    { data:{ id:'e06', source:'LexicalItem',   target:'Word',               type:'inherit' }},
     { data:{ id:'e07', source:'SyntacticObject',  target:'PhraseStructure',    type:'inherit' }},
     { data:{ id:'e08', source:'PhraseStructure',  target:'Sentence',           type:'inherit' }},
     { data:{ id:'e08b',source:'PhraseStructure',  target:'SentenceFragment',   type:'inherit' }},
@@ -225,76 +225,76 @@ const styleRules = layers.map(l => ({
 /* ── Fixed positions ────────────────────── */
 const fixedPositions = {
   "Sign": {
-    "x": -953,
-    "y": 618
+    "x": -856,
+    "y": 356
   },
   "Letter": {
-    "x": -953,
-    "y": 707
+    "x": -951,
+    "y": 465
   },
   "Alphabet": {
-    "x": -1085,
-    "y": 704
+    "x": -955,
+    "y": 539
   },
   "Feature": {
-    "x": -800,
-    "y": 287
+    "x": -771,
+    "y": 128
   },
   "PublicObject": {
-    "x": -1096,
-    "y": 502
+    "x": -1019,
+    "y": 357
   },
   "SpeechAct": {
-    "x": -822,
-    "y": 620
+    "x": -754,
+    "y": 451
   },
   "Phoneme": {
-    "x": -620,
-    "y": 623
+    "x": -755,
+    "y": 527
   },
   "SyntacticObject": {
-    "x": -952,
-    "y": 378
+    "x": -852,
+    "y": 240
   },
-  "Lexeme": {
-    "x": -832,
-    "y": 543
+  "LexicalItem": {
+    "x": -1024,
+    "y": 240
   },
   "Morpheme": {
-    "x": -617,
-    "y": 573
+    "x": -1188,
+    "y": 278
   },
   "Word": {
-    "x": -633,
-    "y": 529
+    "x": -1172,
+    "y": 212
   },
   "PhraseStructure": {
-    "x": -806,
-    "y": 463
+    "x": -1026,
+    "y": 117
   },
   "Sentence": {
-    "x": -621,
-    "y": 439
+    "x": -1175,
+    "y": 83
   },
   "SentenceFragment": {
-    "x": -591,
-    "y": 486
+    "x": -1206,
+    "y": 145
   },
   "SemanticRule": {
     "x": 3,
     "y": 292
   },
   "SyntheticRule": {
-    "x": -434,
-    "y": 293
+    "x": -407,
+    "y": 297
   },
   "SyntaxRule": {
-    "x": -529,
-    "y": 379
+    "x": -586,
+    "y": 240
   },
   "ConstructionRule": {
-    "x": -438,
-    "y": 537
+    "x": -564,
+    "y": 394
   },
   "GrammarRule": {
     "x": -227,

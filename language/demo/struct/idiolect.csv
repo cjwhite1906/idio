@@ -1,10 +1,11 @@
-﻿Marker,IsPrimitive,SemanticRuleFormula,Description,Comments
-^CN,0,\P x . P(x),,
-^Poss,0,"\x y . R(x,y)",Possessive suffix,R stands for some relation in general
-^Cam,1,Cam,,
-^DEF,1,\P Q . (exists x0 . P(x0) & (all y0 . P(y0) <-> x0 = y0 ) & Q(x0)),Definite article,
-^dog,1,\x . _dog(x),,
-^INDEF,1,\P Q. (exists x . P(x) & Q(x)),Indefinite article,
-^man,1,\x . _man(x),,
-^men,1,\P . (exists x y . _man(x) & _man(y) & P(x) & P(y)),,
-^walks,1,_walks,,
+﻿Marker,SemanticRuleFormula,Description,Comments
+^CN,\P x . P(x),,
+^Poss,"\x y . R(x,y)",Possessive suffix,R stands for some relation in general
+^Cam,Cam,,
+^DEF,\P Q . (exists x0 . P(x0) & (all y0 . P(y0) <-> x0 = y0 ) & Q(x0)),Definite article,
+^dog,\x . _dog(x),,
+^INDEF,\P Q. (exists x . P(x) & Q(x)),Indefinite article,
+^man,\x . _man(x),,
+^men,\P . (exists x y . _man(x) & _man(y) & P(x) & P(y)),,
+^walks,_walks,,
+^Pl,#TODO,,

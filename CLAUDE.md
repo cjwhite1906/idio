@@ -22,7 +22,7 @@ language/
       idiolect.csv     # Individual semantic rule formulae
     models/
       socrates.json    # Example semantic model
-dev/                   # Jupyter notebooks for development and demos
+_dev/                  # Jupyter notebooks for development and demos
 requirements.txt
 ```
 
@@ -165,7 +165,7 @@ Or use the configured launch target `idio-uml` in `.claude/launch.json`.
   ```
   gh pr create --base develop ...
   ```
-- **`dev/` and `_archive/` must never reach `main`.** These folders live only on `develop` and feature branches. Never include changes to either in any PR targeting `main`. A GitHub Actions check (`.github/workflows/protect-dev.yml`) enforces this automatically.
+- **`_dev/`, `_archive/`, and `CLAUDE.md` must never reach `main`.** These live only on `develop` and feature branches. Never include changes to any of them in a PR targeting `main`. A GitHub Actions check (`.github/workflows/protect-dev.yml`) enforces this automatically.
 
 ---
 

@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Recurse -Force)",
+      "Bash(Select-Object -Property FullName)",
+      "Bash(ConvertTo-Csv -NoTypeInformation)",
+      "Bash(ConvertFrom-Csv)",
+      "Bash(Sort-Object FullName)",
+      "Bash(Select-Object -ExpandProperty FullName)",
+      "Bash(ls \"C:\\\\Users\\\\lebow\\\\.claude\\\\projects\\\\C--Users-lebow-Documents-Projects-idio\\\\memory\\\\\" 2>/dev/null || echo \"directory empty or not found\")",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(git stash *)",
+      "Bash(git diff *)",
+      "Bash(git add *)",
+      "Bash(gh pr create --title 'Extend class hierarchy, interactive UML, and repo hygiene' --body ' *)",
+      "Bash(where gh *)",
+      "Bash(python -c ' *)",
+      "Bash(python -u -c ' *)"
+    ]
+  }
+}

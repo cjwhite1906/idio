@@ -1,10 +1,9 @@
 {
 	"mediolect": {
-		"_publicDID":					"int", 
-		"Marker":						"str", 
+		"Marker":						"str",
 		"IsPrimitive":					"int",
-		"IsWord":						"int",
-		"IsPrototype":					"int",
+		"IsFeature":					"int",
+		"IsClause":						"int",
 		"GlossText":					"str", 
 		"GlossMorphemic":				"str", 
 		"SyntaxRuleFormula":			"str", 
@@ -13,17 +12,14 @@
 	},
 	
 	"idiolect": {
-		"_privateDID":					"int", 
-		"Marker":						"str", 
-		"IsPrimitive":					"int",
+		"Marker":						"str",
 		"SemanticRuleFormula":			"str",
 		"Description":                  "str", 
 		"Comments":                     "str"
 	},
 	
 	"grammar": {
-		"_grammarDID":					"int", 
-		"Marker":						"str", 
+		"Marker":						"str",
 		"IsPrimitive":					"int",
 		"SyntaxRuleName":				"str",
 		"SemanticRuleName":				"str",
@@ -31,38 +27,40 @@
 		"Comments":						"str"
 	},
 	
-	
-	"phonology": {
-		"_phonemeDID":					"int", 
-		"Phoneme":						"str", 
-		"Description":					"str", 
+	"phonemic_inventory": {
+		"Marker":						"str",
+		"Description":					"str",
 		"Comments":						"str"
 	},
-	
-	"lexicon": {
-		"_lexDID":                      "int", 
-		"Token":                        "str", 
+
+	"morphology": {
+		"Marker":						"str",
+		"IsFeature":					"int",
 		"GlossText":					"str",
-		"GlossMorphemic":               "str",
-		"GlossPhonemic":				"str",
-		"SemanticContentExpression":    "str",
-		"IsWord":                       "int",
-		"SyntacticFeatureCodes":        "str",
-		"Description":                  "str", 
-		"Comments":                     "str"
+		"GlossMorphemic":				"str",
+		"SyntaxRuleFormula":			"str",
+		"Description":					"str",
+		"Comments":						"str"
 	},
-	
+
+	"lexicon": {
+		"Token":						"str",
+		"SyntaxRuleName":				"str",
+		"SemanticRuleName":				"str",
+		"IsWord":						"int",
+		"IsFeature":					"int",
+		"GlossText":					"str",
+		"GlossMorphemic":				"str",
+		"SyntaxRuleFormula":			"str",
+		"SemanticRuleFormula":			"str",
+		"Description":					"str",
+		"Comments":						"str"
+	},
+
 	"syntax": {
-		"_syntaxDID":					"int", 
-		"Marker":						"str", 
-		"Formula":						"str",
-		"IsPrimitive":					"int",
-		"HeadSyntacticFeature":			"SyntacticFeature",
-		"ConstituentSyntacticFeatures":	"tuple",
-		"SyntaxRule":					"SyntaxRule",
-		"Description":					"str", 
+		"Marker":						"str",
+		"SyntaxRuleFormula":			"str",
+		"Description":					"str",
 		"Comments":						"str"
 	}
-	
-	
 }

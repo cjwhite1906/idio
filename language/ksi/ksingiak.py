@@ -1,6 +1,11 @@
 
+import re
+import sys
+import os
 import matplotlib.pyplot as plt
 
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'src')))
+import idio
 from utils.idio import *
 
 
@@ -182,7 +187,74 @@ class FunctionalTag(Morpheme):
         return(f'<FunctionalTag> `-{self.gloss}`') 
 
 
-      
+class KsingiakAlphabet(idio.Alphabet):
+    """Extension of :class:`idio.Alphabet` that adds orthographic spelling support
+    for ksingiak lexemes.
+
+    Attributes:
+        Inherits all attributes from :class:`idio.Alphabet`.
+
+    Methods:
+        spell():    Spell out a ``Morpheme``, ``Lexeme``, or ``Word``, resolving
+                    digraphs, trigraphs, and non-standard characters against this
+                    alphabet's letter inventory.
+    """
+
+    def spell(self, _input, casing='lower', fmt='str'):
+        """Spells out a ``Morpheme``, ``Lexeme``, or ``Word`` using this alphabet.
+
+        Parameters:
+            _input:     Object to be spelled out.
+            casing:     ``{'lower', 'upper', 'title'}``, default ``'lower'``.
+            fmt:        ``{'str', 'Letter'}``, default ``'str'``.
+
+        Returns:
+            A string or list of ``Letter`` objects representing the orthographic form.
+        """
+        if isinstance(_input, idio.Morpheme):
+            content = _input._input_content
+            _DIGRAPHS_    = [f'{l.lower}(?!ʼ)' for l in self.letters.values() if l.is_digraph()]
+            _TRIGRAPHS_   = [l.lower for l in self.letters.values() if l.is_trigraph()]
+            _NONSTANDARD_ = [l.lower for l in self.letters.values() if l.is_nonstandard()]
+
+            found_multichar = []
+            for substring in (_TRIGRAPHS_ + _DIGRAPHS_):
+                if re.search(substring, content):
+                    s = re.search(substring, content).group()
+                    found_multichar.append(s)
+                    content = re.sub(s, '_' + s + '_', content)
+
+            letter_refs = [r for r in content.split('_') if len(r) > 0]
+            letter_refs = [j for sub in [list(r) if r not in found_multichar else [r] for r in letter_refs] for j in sub]
+            letter_refs = [r if r not in _NONSTANDARD_ else [a.ref for a in self.letters.values() if a.lower == r][0] for r in letter_refs]
+
+            letters = [self.get(r) if r != idio._NULL_ else idio._NULL_ for r in letter_refs]
+
+            if fmt == 'str':
+                glyphs = [l for l in letters if l != idio._NULL_]
+                if casing == 'lower':
+                    return ''.join(l.lower for l in glyphs)
+                elif casing == 'upper':
+                    return ''.join(l.upper for l in glyphs)
+                elif casing == 'title':
+                    parts = [l.lower for l in glyphs]
+                    return parts[0].upper() + ''.join(parts[1:]) if parts else ''
+                else:
+                    raise KeyError(f"Unsupported casing: <{casing}>")
+            elif fmt == 'Letter':
+                return letters
+            else:
+                raise KeyError(f"Unsupported output format: <{fmt}>")
+
+        elif isinstance(_input, idio.Lexeme):
+            return ''.join([self.spell(m) for m in _input.morphemes])
+
+        elif isinstance(_input, idio.Word):
+            return '###'
+
+        else:
+            raise TypeError(f"Unsupported type: {type(_input)}")
+
 
 # ===== Module-Level Functions
 

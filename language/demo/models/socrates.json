@@ -1,12 +1,13 @@
 {
-	"objective_domain": ["Socrates", "Cam", "Lore"],
+	"objects": ["Socrates", "Plato", "Aristotle"],
 	"constant_interpretations": {
-		"a": "Socrates", 
-		"b": "Lore",
-		"c": "Cam"
+		"a": "Socrates",
+		"b": "Aristotle",
+		"c": "Plato"
     },
 	"property_interpretations": {
-        "_man": [["Socrates"], ["Cam"]], 
-        "_mortal": [["Socrates"], ["Cam"], ["Lore"]]
+        "_athenian": [["Socrates"], ["Plato"]],
+        "_mortal":   [["Socrates"], ["Plato"], ["Aristotle"]],
+        "_mentors":  [["Socrates", "Plato"], ["Plato", "Aristotle"]]
     }
 }

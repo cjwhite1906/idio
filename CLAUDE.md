@@ -159,6 +159,16 @@ Or use the configured launch target `idio-uml` in `.claude/launch.json`.
 
 ---
 
+## Git conventions
+
+- **Always target `develop`** as the base branch when creating pull requests. Never open a PR against `main`.
+  ```
+  gh pr create --base develop ...
+  ```
+- **`dev/` and `_archive/` must never reach `main`.** These folders live only on `develop` and feature branches. Never include changes to either in any PR targeting `main`. A GitHub Actions check (`.github/workflows/protect-dev.yml`) enforces this automatically.
+
+---
+
 ## Development conventions
 
 - All core classes are in `src/idio.py`. Do not split into submodules without discussion.
@@ -168,3 +178,4 @@ Or use the configured launch target `idio-uml` in `.claude/launch.json`.
 - When editing `idio_uml.html`, always update both the node definition **and** any affected edges, height selector, and annotations object together.
 - `language/demo/` contains the canonical demo language (English fragment). Do not modify demo CSVs without considering downstream notebook compatibility.
 - Notebooks live in `dev/` and are not part of the core package.
+- **Always `Read` `dev/notebooks/user_guide.ipynb` immediately before any `NotebookEdit` call to it.** The user makes frequent manual edits between sessions; never assume the previously seen state is current.

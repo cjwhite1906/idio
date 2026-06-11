@@ -15,9 +15,9 @@
 
 ![idio class hierarchy](src/graph/idio_uml_simple.png)
 
-- **Stratified linguistic architecture** | models language across domain, each implemented as a Python class hierarchy grounded in a philosophically materialist framework.
-- **Data-driven setup** | a `Language` is constructed from CSV files specifying syntactic and semantic rules.
-- **Dynamic semantics engine** | an `InformationState` built on a semantic `Model` tracks propositional content and topic-focus across successive state transitions, unified into a full discourse by a `Program`.
+- **stratified linguistic architecture** | models language across domain, each implemented as a Python class hierarchy grounded in a philosophically materialist framework.
+- **data-driven setup** | a `Language` is constructed from CSV files specifying syntactic and semantic rules.
+- **dynamic semantics engine** | an `InformationState` built on a semantic `Model` tracks propositional content and topic-focus across successive state transitions, unified into a full discourse by a `Program`.
 
 <br>
 

@@ -1,14 +1,13 @@
-## idio | a minimalist, materialist package for computational and theoretical linguistics.
+## idio | a minimalistic, materialist framework for language
 ## (c) Cameron White, 2020-2026
 ## =======================================================================================
 
 # Import Statements
 from IPython.display import display, HTML
-from matplotlib import font_manager
 from phonetic_manipulation import phonetic_manipulation
-from typing import Any, Callable, Dict, List, Iterator, Sequence, Set, Tuple, Type, TypeVar, Union, cast
+from typing import Callable, Dict, List, Sequence, Set, Tuple, Union
 from collections.abc import Sequence as ABCSequence
-from utils.tools import memoized_parameterless_method, contains_subsequence, replace_subsequences, flatten_list, get_list_depth, tuple_to_tree
+from utils.tools import memoized_parameterless_method, contains_subsequence, replace_subsequences, flatten_list
 from anytree import Node, RenderTree
 from os import listdir, path
 from utils.logic import I, VAR_SEQ, Term, Formula, Model, is_property, is_constant

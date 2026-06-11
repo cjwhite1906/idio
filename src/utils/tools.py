@@ -12,16 +12,13 @@ Includes:
     -   Memoization
     -   List Manipulation
     -   String Manipulation
-    -   Tree Structure Visualization
 
-""" 
+"""
 
 
 
 from functools import lru_cache, wraps
 from typing import Callable, TypeVar, Type, Dict, Any, cast
-from anytree import Node, RenderTree
-
 import re
 
 
@@ -177,24 +174,6 @@ def memoized_parameterless_method(method: Callable[[T], S]) -> Callable[[T], S]:
 
 # ===== List Manipulation
 
-def get_list_depth(nested_list):
-    """
-    Calculate the depth of a nested list.
-
-    :param nested_list: List containing individual elements and sub-lists.
-    :return: The maximum depth of the nested list.
-    
-    Example:
-            [1, [2, 3], [4, [5, 6]], 7, [8, 9]] -> 3
-    """
-    if not isinstance(nested_list, list):
-        return 0
-    elif not nested_list:
-        return 1
-    else:
-        return 1 + max(get_list_depth(item) for item in nested_list)
-        
-
 def flatten_list(nested_list):
     """
     Flatten a list containing both individual elements and sub-lists into a single list.
@@ -300,16 +279,3 @@ def apply_smallcaps(s : str) -> str:
  
  
  
-
-# ===== Tree-Structure Visualization  
-    
-# Function to convert a nested tuple to a tree structure
-def tuple_to_tree(t, parent=None):
-    if isinstance(t, tuple):
-        # Create a new node for each item in the tuple
-        node = Node(t[0], parent=parent)
-        for child in t[1:]:
-            tuple_to_tree(child, parent=node)
-    else:
-        # If it's not a tuple, just create a leaf node
-        Node(t, parent=parent)

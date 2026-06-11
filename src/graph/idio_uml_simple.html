@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>idio — Class Hierarchy (Simplified)</title>
+  <script src="https://unpkg.com/cytoscape@3.26.0/dist/cytoscape.min.js"></script>
+  <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
+  <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: #ffffff; overflow: hidden; }
+    #header {
+      position: absolute; top: 0; left: 0; right: 0;
+      padding: 12px 20px;
+      background: #f6f8fa;
+      border-bottom: 1px solid #d0d7de;
+      display: flex; align-items: baseline; gap: 16px;
+      z-index: 10;
+    }
+    #header h1 { color: #FF4757; font: 600 15px/1 'Segoe UI', sans-serif; }
+    #header p  { color: #57606a; font: 12px/1 'Segoe UI', sans-serif; }
+    #exportBtn, #pngBtn {
+      padding: 4px 12px;
+      font: 12px/1 'Segoe UI', sans-serif;
+      background: #f6f8fa; border: 1px solid #d0d7de;
+      border-radius: 6px; cursor: pointer; color: #57606a;
+    }
+    #exportBtn { margin-left: auto; }
+    #exportBtn:hover, #pngBtn:hover { background: #eaeef2; }
+    #legend {
+      position: absolute; bottom: 16px; left: 16px;
+      background: #f6f8fa; border: 1px solid #d0d7de;
+      border-radius: 8px; padding: 10px 14px;
+      display: flex; flex-direction: column; gap: 7px;
+      z-index: 10;
+    }
+    .leg { display: flex; align-items: center; gap: 8px; font: 11px/1 'Segoe UI', sans-serif; color: #57606a; }
+    .leg-line { width: 28px; height: 2px; }
+    .leg-line.solid  { background: #1a1a1a; }
+    .leg-line.dashed { background: repeating-linear-gradient(90deg,#FF4757 0 5px,transparent 5px 9px); }
+    #cy { position: absolute; top: 44px; bottom: 0; left: 0; right: 0; }
+    #tip { position: absolute; top: 56px; right: 12px; background: #f6f8fa;
+           border: 1px solid #d0d7de; border-radius: 6px; padding: 8px 12px;
+           font: 11px/1.6 'Segoe UI', sans-serif; color: #57606a; z-index: 10; }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h1>idio — Class Hierarchy (Simplified)</h1>
+    <p>Scroll to zoom · Drag to pan · Click a node to highlight its lineage</p>
+    <button id="exportBtn" title="Drag nodes to desired positions, then click to copy coordinates to clipboard">📋 Export positions</button>
+    <button id="pngBtn"    title="Download the diagram as a PNG image">⬇ PNG</button>
+  </div>
+  <div id="tip">Scroll to zoom · Drag canvas to pan</div>
+  <div id="legend">
+    <div class="leg"><div class="leg-line solid"></div>Inheritance</div>
+    <div class="leg"><div class="leg-line dashed"></div>Association</div>
+  </div>
+  <div id="cy"></div>
+
+<script>
+cytoscape.use(cytoscapeDagre);
+
+/* ── colour palette per layer ─────────────────────────────────────────── */
+const C = {
+  semiotics : { bg:'#ffffff', border:'#000000', text:'#000000' },
+  ortho     : { bg:'#ffffff', border:'#000000', text:'#000000' },
+  feature   : { bg:'#ffffff', border:'#000000', text:'#000000' },  // white / black
+  phonology : { bg:'#fff0f1', border:'#FF4757', text:'#1a1a1a' },  // pale red tint / red border
+  syntax    : { bg:'#ffffff', border:'#FF4757', text:'#1a1a1a' },  // white / red border
+  rules     : { bg:'#f5f5f5', border:'#000000', text:'#000000' },  // light gray / black
+  exception : { bg:'#FF4757', border:'#000000', text:'#ffffff' },
+  language  : { bg:'#FF4757', border:'#000000', text:'#ffffff' },  // full red / white text
+  discourse   : { bg:'#444444', border:'#000000', text:'#ffffff' },  // dark gray / black border
+  logic       : { bg:'#1a1a1a', border:'#ffffff', text:'#ffffff' },  // near-black / white border
+  proposition : { bg:'#ffffff', border:'#1a1a1a', text:'#FF4757' },  // white / near-black border / red text
+  program     : { bg:'#FF4757', border:'#ffffff', text:'#ffffff' },  // red / white border
+  grammarrule : { bg:'#f5f5f5', border:'#FF4757', text:'#1a1a1a' },  // light gray / red border
+  nltk      : { bg:'#ffffff', border:'#000000', text:'#000000' },
+};
+
+function node(id, layer, attrs = '', methods = '', parent = null, label = null) {
+  const d = {
+    id, layer,
+    label: label !== null ? label : id,
+    attrs:   attrs   ? attrs.split('|')   : [],
+    methods: methods ? methods.split('|') : [],
+  };
+  if (parent) d.parent = parent;
+  return { data: d };
+}
+
+const elements = {
+  nodes: [
+    /* Feature */
+    node('Feature',        'feature',   'marker: str|descriptor: str', '__eq__()|__hash__()'),
+    /* Phonology */
+    node('Phoneme',        'phonology', 'xsampa: str|ipa: str|features: FeatureSet',
+                                        'is_consonant()|is_vowel()'),
+    /* Syntax objects */
+    node('SyntacticObject',   'syntax',    'marker: str|features: FeatureSet|rules: Set[SyntheticRule]', '__repr__()'),
+    /* Rules */
+    node('SemanticRule',     'rules',     'marker: str|expression: Expression', 'apply(z, x, y)'),
+    node('SyntheticRule',    'rules',     'category: FeatureSet', ''),
+    node('SyntaxRule',       'rules',     'marker: str|operation: str|constituents: tuple|head: Feature|formula: str',
+                                          'apply(seq, marker, strict)|integrate(seq)'),
+    node('ConstructionRule', 'rules',     'phonemes: PhonemicSequence|is_word: bool|token: str', 'apply(*args)'),
+    node('GrammarRule',    'grammarrule',     'marker: str|syntactic_rule: SyntheticRule|semantic_rule: SemanticRule',
+                                        'apply(x)|merge(seq)'),
+    /* Language */
+    node('Language',       'language',
+         'name: str|phonology: DataFrame|lexicon: DataFrame|morphology: DataFrame|syntax: DataFrame',
+         'get_rule(id)|get_syntactic_rule(id)|get_semantic_rule(id)|get_lexical_item(token)|get_phonemes(lexical_item)|get_features(lexical_item)|get_meaning(lexical_item)|get_gloss(morpheme)|read_phonemes(text)|parse_syntax(input)|sound_out(input)|show_leipzig(input)'),
+    /* utils.logic */
+    { data: {
+        id: 'Expression', layer: 'logic', label: 'Expression',
+        attrs: [], methods: [],
+        subclasses: [
+          { name: 'PropositionalFormula', example: 'P, Q, ...' },
+          { name: 'Term',                example: 'x, y, ...' },
+          { name: 'Formula',             example: 'P(x), Q(y), ...' },
+        ],
+    }},
+    node('Model', 'logic',
+         'universe: Set|constant_interpretations: Mapping|relation_interpretations: Mapping|function_interpretations: Mapping',
+         'evaluate_term(term, assignment)|evaluate_formula(formula, assignment)|find_assignments(formula)|is_model_of(formulas)'),
+    /* Discourse */
+    node('Proposition', 'proposition',
+         'expression: Expression | NLTKExpression | Callable',
+         '__repr__()'),
+    node('Update', 'discourse',
+         'content: Proposition | None|index|time: str',
+         ''),
+    node('InformationState','discourse',
+         '_id: str|model: Model|topic: set|time: str|index: InformationStateIndexer|default_index',
+         'attend(topic)|propositions(focus)|evaluate(formula)|interpret(term)|update(delta)|set_default_index(key)'),
+    node('Program', 'program',
+         'InformationSpace: List[InformationState]|FunctionSpace: List[Update]',
+         ''),
+  ],
+
+  edges: [
+    /* Proposition associations */
+    { data:{ id:'eProp1', source:'Update',       target:'Proposition',     type:'assoc', label:'content' }},
+    { data:{ id:'eProp2', source:'Proposition',  target:'Expression',      type:'assoc', label:'wraps' }},
+    /* SyntacticObject associations */
+    { data:{ id:'eSO1', source:'SyntacticObject', target:'Feature', type:'assoc', label:'features: Set[Feature]' }},
+    { data:{ id:'eSO2', source:'SyntacticObject', target:'Phoneme', type:'assoc', label:'has-a' }},
+    /* InformationState associations */
+    { data:{ id:'eIS1', source:'InformationState', target:'Model', type:'assoc', label:'has-a' }},
+    /* Program associations */
+    { data:{ id:'eU1', source:'Program', target:'InformationState', type:'assoc', label:'InformationSpace' }},
+    { data:{ id:'eU2', source:'Program', target:'Update',           type:'assoc', label:'FunctionSpace' }},
+    /* association */
+    { data:{ id:'e14',  source:'GrammarRule',   target:'SyntheticRule',   type:'assoc', label:'wraps' }},
+    { data:{ id:'eSR1', source:'SyntheticRule', target:'SyntaxRule',      type:'inherit' }},
+    { data:{ id:'eSR2', source:'SyntheticRule', target:'ConstructionRule', type:'inherit' }},
+    { data:{ id:'eSR3', source:'SyntaxRule',    target:'SyntacticObject', type:'assoc', label:'applies to' }},
+    { data:{ id:'eSR4', source:'ConstructionRule', target:'Phoneme',      type:'assoc', label:'applies to' }},
+    { data:{ id:'e15',  source:'GrammarRule',   target:'SemanticRule',    type:'assoc', label:'wraps' }},
+    { data:{ id:'eSem1', source:'SemanticRule', target:'Expression',      type:'assoc', label:'applies to' }},
+    { data:{ id:'e16',  source:'Language',      target:'GrammarRule',     type:'assoc', label:'manages' }},
+  ]
+};
+
+/* ── build stylesheet ─────────────────────────────────────────────────── */
+function nodeStyle(layer) {
+  const c = C[layer];
+  return {
+    'background-color'  : c.bg,
+    'border-color'      : c.border,
+    'color'             : c.text,
+    'text-outline-color': c.bg,
+  };
+}
+
+const layers = Object.keys(C);
+const styleRules = layers.map(l => ({
+  selector: `node[layer="${l}"]`,
+  style: nodeStyle(l),
+}));
+
+/* ── Fixed positions ────────────────────── */
+const fixedPositions = {
+  "Feature": {
+    "x": -45,
+    "y": 480
+  },
+  "Phoneme": {
+    "x": 220,
+    "y": 700
+  },
+  "SyntacticObject": {
+    "x": 61,
+    "y": 577
+  },
+  "SemanticRule": {
+    "x": 357,
+    "y": 305
+  },
+  "SyntheticRule": {
+    "x": 149,
+    "y": 305
+  },
+  "SyntaxRule": {
+    "x": 61,
+    "y": 441
+  },
+  "ConstructionRule": {
+    "x": 221,
+    "y": 441
+  },
+  "GrammarRule": {
+    "x": 228,
+    "y": 169
+  },
+  "Language": {
+    "x": 228,
+    "y": 33
+  },
+  "Expression": {
+    "x": 454,
+    "y": 580
+  },
+  "Model": {
+    "x": 673,
+    "y": 521
+  },
+  "Proposition": {
+    "x": 524,
+    "y": 441
+  },
+  "Update": {
+    "x": 524,
+    "y": 310
+  },
+  "InformationState": {
+    "x": 672,
+    "y": 309
+  },
+  "Program": {
+    "x": 604,
+    "y": 109
+  }
+};
+
+const cy = cytoscape({
+  container: document.getElementById('cy'),
+  elements,
+  style: [
+    /* ── nodes ── */
+    {
+      selector: 'node',
+      style: {
+        'shape'             : 'rectangle',
+        'width'             : 'label',
+        'height'            : 'label',
+        'padding'           : '10px',
+        'label'             : 'data(label)',
+        'text-valign'       : 'center',
+        'text-halign'       : 'center',
+        'font-size'         : '13px',
+        'font-family'       : "'Segoe UI', monospace",
+        'font-weight'       : '600',
+        'border-width'      : 2,
+        'text-outline-width': 2,
+        'text-outline-opacity': 1,
+        'min-width'         : '120px',
+      }
+    },
+    ...styleRules,
+    /* ── inheritance edges ── */
+    {
+      selector: 'edge[type="inherit"]',
+      style: {
+        'width'             : 2,
+        'line-color'        : '#1a1a1a',
+        'target-arrow-color': '#1a1a1a',
+        'target-arrow-shape': 'triangle',
+        'arrow-scale'       : 1.4,
+        'curve-style'       : 'bezier',
+        'line-style'        : 'solid',
+      }
+    },
+    /* ── association edges ── */
+    {
+      selector: 'edge[type="assoc"]',
+      style: {
+        'width'             : 1.5,
+        'line-color'        : '#FF4757',
+        'target-arrow-color': '#FF4757',
+        'target-arrow-shape': 'vee',
+        'arrow-scale'       : 1.2,
+        'curve-style'       : 'bezier',
+        'line-style'        : 'dashed',
+        'line-dash-pattern' : [6, 4],
+        'label'             : 'data(label)',
+        'font-size'         : '9px',
+        'color'             : '#FF4757',
+        'text-background-color' : '#ffffff',
+        'text-background-opacity': 1,
+        'text-background-padding': '2px',
+      }
+    },
+    /* ── extra height + label shift for annotated nodes (makes room for LaTeX glyph) ── */
+    {
+      selector: 'node[id="InformationState"], node[id="Expression"], node[id="Update"], node[id="Program"], node[id="Model"], node[id="Language"], node[id="SyntacticObject"], node[id="SyntheticRule"], node[id="SemanticRule"]',
+      style: {
+        'height'        : '44px',
+        'text-margin-y' : 10,
+      }
+    },
+    /* ── highlight on click ── */
+    { selector: 'node.highlighted',  style: { 'border-width': 4, 'border-color': '#FF4757' } },
+    { selector: 'node.faded',        style: { 'opacity': 0.2 } },
+    { selector: 'edge.faded',        style: { 'opacity': 0.05 } },
+    { selector: 'edge.highlighted',  style: { 'width': 3, 'opacity': 1 } },
+  ],
+
+  layout: (() => {
+    /* ── To use a fixed layout: ──────────────────────────────────────────
+       1. Run the diagram, drag nodes to desired positions.
+       2. Click "📋 Export positions" — this copies a `fixedPositions`
+          object to your clipboard.
+       3. Paste it below, replacing the existing `const fixedPositions = {}`.
+       4. The layout will automatically switch from dagre → preset.
+    ─────────────────────────────────────────────────────────────────────── */
+    const hasPositions = Object.keys(fixedPositions).length > 0;
+    return hasPositions
+      ? { name: 'preset', positions: node => fixedPositions[node.id()], padding: 40 }
+      : { name: 'dagre', rankDir: 'TB', nodeSep: 50, rankSep: 70, edgeSep: 20, padding: 40, animate: false };
+  })(),
+
+  userZoomingEnabled   : true,
+  userPanningEnabled   : true,
+  boxSelectionEnabled  : false,
+  minZoom              : 0.2,
+  maxZoom              : 3,
+});
+
+/* ── click to highlight lineage ─────────────────────────────────────── */
+cy.on('tap', 'node', function(evt) {
+  const node = evt.target;
+  cy.elements().removeClass('highlighted faded');
+
+  const connected = node.closedNeighborhood();
+  cy.elements().not(connected).addClass('faded');
+  connected.addClass('highlighted');
+});
+
+cy.on('tap', function(evt) {
+  if (evt.target === cy) cy.elements().removeClass('highlighted faded');
+});
+
+/* ── tooltip showing attrs / methods ────────────────────────────────── */
+const tip = document.getElementById('tip');
+cy.on('mouseover', 'node', function(evt) {
+  const d = evt.target.data();
+  const title     = d.label || d.id;
+  const attrs     = d.attrs   && d.attrs.length   ? '<b>Attrs:</b><br>'      + d.attrs.join('<br>')   : '';
+  const methods   = d.methods && d.methods.length ? '<b>Methods:</b><br>'    + d.methods.join('<br>') : '';
+  const subclasses = d.subclasses && d.subclasses.length
+    ? '<b>Subclasses:</b><br>' + d.subclasses.map(s => {
+        let line = `${s.name}: <i>${s.example || '—'}</i>`;
+        if (s.children && s.children.length)
+          line += '<br>' + s.children.map(c => `&nbsp;&nbsp;└ ${c.name}: <i>${c.example || '—'}</i>`).join('<br>');
+        return line;
+      }).join('<br>')
+    : '';
+  tip.innerHTML = `<b style="color:#a78bfa">${title}</b><br>${[attrs,methods,subclasses].filter(Boolean).join('<br><br>')}`;
+});
+cy.on('mouseout', 'node', function() {
+  tip.innerHTML = 'Scroll to zoom · Drag canvas to pan';
+});
+
+/* ── LaTeX node annotations ──────────────────────────────────────────── */
+// To annotate a node, add an entry: 'NodeId': 'latex string'
+const annotations = {
+  'InformationState': '\\sigma',
+  'Expression':       '\\varphi',
+  'SyntacticObject':  '\\langle\\, S, K, F_0 \\,\\rangle',
+  'Language':         '\\mathcal{L}',
+  'Model':            'M',
+  'Update':           '\\delta',
+  'Program':          '\\Pi',
+  'SyntheticRule':    'F',
+  'SemanticRule':     'G',
+};
+
+// Nodes whose background is dark or coloured — annotation glyph needs white text
+const annotationColors = {
+  'InformationState': '#ffffff',
+  'Update':           '#ffffff',
+  'Program':          '#ffffff',
+  'Expression':       '#ffffff',
+  'Model':            '#ffffff',
+  'Language':         '#ffffff',
+};
+
+const annotationEls = {};
+for (const [nodeId, latex] of Object.entries(annotations)) {
+  const el = document.createElement('div');
+  const color = annotationColors[nodeId] || '#000000';
+  el.style.cssText = `position:absolute; z-index:20; pointer-events:none; transform:translateX(-50%); color:${color};`;
+  document.body.appendChild(el);
+  katex.render(latex, el, { throwOnError: false, displayMode: false });
+  annotationEls[nodeId] = el;
+}
+
+function positionAnnotations() {
+  const zoom = cy.zoom();
+  for (const [nodeId, el] of Object.entries(annotationEls)) {
+    const n = cy.getElementById(nodeId);
+    if (!n.length) continue;
+    const rpos         = n.renderedPosition();
+    const scaledMargin = 13 * zoom;
+    el.style.fontSize  = (13 * zoom) + 'px';
+    // widen node if annotation is broader than its current label (+ 20px padding)
+    const annotModelW = (el.offsetWidth / zoom) + 20;
+    if (annotModelW > n.width()) n.style('width', annotModelW + 'px');
+    el.style.left = rpos.x + 'px';
+    el.style.top  = (44 + rpos.y - scaledMargin - el.offsetHeight / 2) + 'px';
+  }
+}
+
+cy.on('layoutstop', positionAnnotations);
+cy.on('pan zoom',   positionAnnotations);
+window.addEventListener('resize', positionAnnotations);
+
+/* ── PNG export button ───────────────────────────────────────────────── */
+document.getElementById('pngBtn').addEventListener('click', () => {
+  const cyEl = document.getElementById('cy');
+  const rect = cyEl.getBoundingClientRect();
+
+  // html2canvas captures the live DOM — Cytoscape canvas + KaTeX overlays together
+  html2canvas(document.body, {
+    backgroundColor: '#ffffff',
+    scale: 2,
+    x: rect.left,
+    y: rect.top,
+    width:  rect.width,
+    height: rect.height,
+    windowWidth:  document.documentElement.clientWidth,
+    windowHeight: document.documentElement.clientHeight,
+    useCORS: true,
+  }).then(canvas => {
+    canvas.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href     = URL.createObjectURL(blob);
+      a.download = 'idio_uml_simple.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    });
+  });
+});
+
+/* ── Export positions button ─────────────────────────────────────────── */
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const pos = {};
+  cy.nodes().forEach(n => {
+    pos[n.id()] = { x: Math.round(n.position('x')), y: Math.round(n.position('y')) };
+  });
+  const code = 'const fixedPositions = ' + JSON.stringify(pos, null, 2) + ';';
+  navigator.clipboard.writeText(code).then(() => {
+    const btn = document.getElementById('exportBtn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = '📋 Export positions', 2000);
+  });
+});
+</script>
+</body>
+</html>

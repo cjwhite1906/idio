@@ -110,8 +110,8 @@ const elements = {
     node('LexicalItem',    'syntax',    'token: str',  'transcribe(transcription)'),
     node('Morpheme',       'syntax',    '',  '__repr__()'),
     node('Word',           'syntax',    'morphemes: MorphemicSequence', '__repr__()'),
-    node('PhraseStructure','syntax',    'constituents: tuple|chain: SyntacticChain|strata: dict',
-                                        'show_tree(level)'),
+    node('PhraseStructure','syntax',    'constituents: tuple|chain: SyntacticChain|strata: dict|last_operation: str',
+                                        'tree()|show_tree(level)'),
     node('Sentence',         'syntax',    'syntactic_chain: SyntacticChain|phrase_structure: PhraseStructure', '__repr__()'),
     node('SentenceFragment', 'syntax',    'syntactic_chain: SyntacticChain|phrase_structure: PhraseStructure', '__repr__()'),
     /* Rules */
@@ -125,7 +125,7 @@ const elements = {
     /* Language */
     node('Language',       'language',
          'name: str|phonology: DataFrame|lexicon: DataFrame|morphology: DataFrame|syntax: DataFrame',
-         'get_rule(id)|syntactic_rule(id)|semantic_rule(id)|get_lexical_item(token)|get_phonemes(lexical_item)|get_features(lexical_item)|get_meaning(lexical_item)|get_gloss(morpheme)|read_phonemes(text)|parse_syntax(input)|sound_out(input)|show_leipzig(input)'),
+         'get_rule(id)|get_syntactic_rule(id)|get_semantic_rule(id)|get_lexical_item(token)|get_phonemes(lexical_item)|get_features(lexical_item)|get_meaning(lexical_item)|get_gloss(morpheme)|read_phonemes(text)|parse_syntax(input)|sound_out(input)|show_leipzig(input)'),
     /* utils.logic (imported package) */
     { data: { id: 'logic_pkg', label: 'utils.logic' } },
     { data: {
@@ -158,12 +158,15 @@ const elements = {
         ],
     }},
     /* Discourse */
+    node('Proposition', 'discourse',
+         'expression: Expression | NLTKExpression | Callable',
+         '__repr__()'),
     node('Update', 'discourse',
-         'content: Proposition | None',
-         'apply(sigma)'),
+         'content: Proposition | None|index|time: str',
+         ''),
     node('InformationState','discourse',
-         '_id: str|model: Model|domain: set|topic: set|time: str',
-         'attend(topic)|propositions(focus)|evaluate(formula)|interpret(term)'),
+         '_id: str|model: Model|topic: set|time: str|index: InformationStateIndexer|default_index',
+         'attend(topic)|propositions(focus)|evaluate(formula)|interpret(term)|update(delta)|set_default_index(key)'),
     node('Program', 'discourse',
          'InformationSpace: List[InformationState]|FunctionSpace: List[Update]',
          ''),
@@ -182,6 +185,10 @@ const elements = {
     { data:{ id:'e07', source:'SyntacticObject',  target:'PhraseStructure',    type:'inherit' }},
     { data:{ id:'e08', source:'PhraseStructure',  target:'Sentence',           type:'inherit' }},
     { data:{ id:'e08b',source:'PhraseStructure',  target:'SentenceFragment',   type:'inherit' }},
+    /* Proposition associations */
+    { data:{ id:'eProp1', source:'Update',       target:'Proposition',     type:'assoc', label:'content' }},
+    { data:{ id:'eProp2', source:'Proposition',  target:'Expression',      type:'assoc', label:'wraps' }},
+    { data:{ id:'eProp3', source:'Proposition',  target:'nltk_Expression', type:'assoc', label:'wraps' }},
     /* Update associations — Update now only bears Proposition (no direct Expression link) */
     /* SyntacticObject associations */
     { data:{ id:'eSO1', source:'SyntacticObject', target:'Feature', type:'assoc', label:'features: Set[Feature]' }},
@@ -281,12 +288,12 @@ const fixedPositions = {
     "y": 145
   },
   "SemanticRule": {
-    "x": 3,
-    "y": 292
+    "x": 0,
+    "y": 273
   },
   "SyntheticRule": {
-    "x": -407,
-    "y": 297
+    "x": -401,
+    "y": 283
   },
   "SyntaxRule": {
     "x": -586,
@@ -297,24 +304,24 @@ const fixedPositions = {
     "y": 394
   },
   "GrammarRule": {
-    "x": -227,
-    "y": 178
+    "x": -194,
+    "y": 177
   },
   "Language": {
-    "x": -225,
-    "y": 47
+    "x": -189,
+    "y": 48
   },
   "logic_pkg": {
-    "x": 112,
-    "y": 431
+    "x": 207,
+    "y": 433
   },
   "Expression": {
-    "x": 75,
+    "x": 136,
     "y": 431
   },
   "Model": {
-    "x": 166,
-    "y": 431
+    "x": 295,
+    "y": 436
   },
   "nltk_pkg": {
     "x": -98,
@@ -324,17 +331,21 @@ const fixedPositions = {
     "x": -98,
     "y": 435
   },
+  "Proposition": {
+    "x": 135,
+    "y": 292
+  },
   "Update": {
-    "x": 295,
-    "y": 300
+    "x": 138,
+    "y": 198
   },
   "InformationState": {
-    "x": 171,
-    "y": 300
+    "x": 298,
+    "y": 200
   },
   "Program": {
-    "x": 240,
-    "y": 177
+    "x": 209,
+    "y": 79
   }
 };
 

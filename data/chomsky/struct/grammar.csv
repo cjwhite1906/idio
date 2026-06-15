@@ -1,0 +1,13 @@
+Marker,IsPrimitive,SyntaxRuleName,SemanticRuleName,Description,Comments
+L0,0,F0,G1,Bare noun to noun phrase,
+L1,0,F1,G0,Adjective modification of noun phrase,
+L2,0,F2,G0,Intransitive verb to verb phrase,
+L3,0,F3,G1,Verb phrase with adverbial modifier,
+L4,0,F4,G0,Declarative sentence,
+L5,0,F5,G1,Adjective-noun adjunct to noun phrase,
+L6,0,F6,G0,Noun phrase to plural-quantified noun phrase,
+colorless,1,#colorless,^colorless,,
+green,1,#green,^green,,
+ideas,1,#ideas,^ideas,,
+sleep,1,#sleep,^sleep,,
+furiously,1,#furiously,^furiously,,

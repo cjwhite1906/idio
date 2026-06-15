@@ -6,6 +6,10 @@
 ^dog,\x . _dog(x),,
 ^INDEF,\P Q. (exists x . P(x) & Q(x)),Indefinite article,
 ^man,\x . _man(x),,
-^men,\P . (exists x y . _man(x) & _man(y) & P(x) & P(y)),,
+^men,\P . (exists x y . _man(x) & _man(y) & P(x) & P(y)),,This is wrong: needs to mimic ^man
 ^walks,_walks,,
 ^Pl,#TODO,,
+^NP,,,
+^Det,,,
+^PN,,,
+^V,,,

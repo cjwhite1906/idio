@@ -10,11 +10,12 @@
 src/
   idio.py              # Primary source (~2600+ lines). All core classes live here.
   utils/
+    __init__.py        # Makes utils a proper package
     logic.py           # Propositional + predicate logic engine
     tools.py           # Utilities: @frozen, memoization, list/string helpers
   graph/
     idio_uml.html      # Interactive Cytoscape.js UML class diagram (open in browser)
-language/
+data/
   demo/
     struct/
       grammar.csv      # Grammar rules (marker, syntax rule, semantic rule)
@@ -22,7 +23,15 @@ language/
       idiolect.csv     # Individual semantic rule formulae
     models/
       socrates.json    # Example semantic model
+  chomsky/
+    struct/
+      grammar.csv      # Chomsky (1957) illustrative fragment
+      mediolect.csv
+      idiolect.csv
+  ksi/
+    ksingiak.py        # KSI language data
 _dev/                  # Jupyter notebooks for development and demos
+pyproject.toml         # Build config; package-dir = src, py-modules = idio
 requirements.txt
 ```
 
@@ -98,6 +107,23 @@ GrammarRule         # Pairs a SyntheticRule (F) with a SemanticRule (G); drives 
 SemanticRule        # Lambda-calculus semantic rule using NLTK sem.logic
 ```
 `GrammarRule.__init__` accepts `F: SyntheticRule` (not `SyntaxRule` directly) to allow `ConstructionRule` to be passed as well.
+
+#### Combinator terminology
+- **G** (`G0` / `G1`) — the combinator; encodes argument order (`A(B)` vs `A(C)(B)`)
+- **x** — the head function; the semantic entry of the structural head, drawn from the idiolect
+- **G(x)** — the applied combinator; `ApplicationExpression(G.expression, x).simplify()`, stored as `GrammarRule.semantic_rule`
+
+#### `GrammarRule.semantic_rule` invariant
+`GrammarRule.semantic_rule` is **always a `SemanticRule`** — never a raw `NLTKExpression`. `Language.get_rule()` wraps all three construction paths in `SemanticRule(id, expr)`. `GrammarRule.__repr__` always prints `self.semantic_rule.expression` (the clean formula string; no `SemanticRule | ` prefix).
+
+#### `SemanticRule.__init__` expression parameter
+Accepts `Union[str, NLTKExpression]`. When given a string, applies variable freshening (`x0/y0/z0 → xN/yN/zN`) and parses via `NLTKExpression.fromstring()`. When given an already-parsed `NLTKExpression`, stores it directly (no freshening, no re-parsing). `G0` and `G1` are module-level singletons constructed at import time.
+
+#### `SyntaxRule.apply()` — `I` sentinel
+The callable guard is `callable(self.operation) and self.operation != I`. **`I` (the identity function from `utils.logic`) is the built-in sentinel for standard unary rules** — it is callable but must fall through to the `PhraseStructure` path so `head_features` are applied correctly. Only user-defined lambda expressions should take the direct-return path. Do not remove the `!= I` exclusion.
+
+#### `assemble()` — unary loop guard
+Both `SyntaxRule.assemble()` and `GrammarRule.assemble()` include `if window == 1: i += 1` after a successful merge. Without this, unary rules loop infinitely because the list length is unchanged after a unary merge and the result's features still satisfy the same constituent requirement. Do not remove this guard.
 
 ### NLTK sem.logic
 `nltk.sem.logic.Expression` has 18 subclasses. The ones of primary interest:
@@ -176,6 +202,6 @@ Or use the configured launch target `idio-uml` in `.claude/launch.json`.
 - `Union` type hints throughout; `typing` is already fully imported on line 9.
 - `memoized_parameterless_method` from `utils.tools` is used for `__repr__` methods that are expensive to compute.
 - When editing `idio_uml.html`, always update both the node definition **and** any affected edges, height selector, and annotations object together.
-- `language/demo/` contains the canonical demo language (English fragment). Do not modify demo CSVs without considering downstream notebook compatibility.
-- Notebooks live in `dev/` and are not part of the core package.
-- **Always `Read` `dev/notebooks/user_guide.ipynb` immediately before any `NotebookEdit` call to it.** The user makes frequent manual edits between sessions; never assume the previously seen state is current.
+- `data/demo/` contains the canonical demo language (English fragment). Do not modify demo CSVs without considering downstream notebook compatibility.
+- Notebooks live in `_dev/` and are not part of the core package.
+- **Always `Read` `_dev/notebooks/user_guide.ipynb` immediately before any `NotebookEdit` call to it.** The user makes frequent manual edits between sessions; never assume the previously seen state is current.

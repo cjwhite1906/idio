@@ -17,18 +17,30 @@
 
 - **stratified linguistic architecture** | models language across domain, each implemented as a Python class hierarchy grounded in a philosophically materialist framework.
 - **data-driven setup** | a `Language` is constructed from CSV files specifying syntactic and semantic rules.
-- **dynamic semantics engine** | an `InformationState` built on a semantic `Model` tracks propositional content and topic-focus across successive state transitions, unified into a full discourse by a `Program`.
+- **dynamic semantics engine** | an `InformationState` built on a semantic model tracks propositional content and topic-focus across successive state transitions, unified into a full discourse program.
 
 <br>
 
 **Requires** `pandas` · `nltk` · `phonetic_manipulation` · `anytree` · `numpy` · `ipython`
+
+<br>
+
+## installation
+
+```bash
+pip install git+https://github.com/cjwhite1906/idio.git
+```
+
+```python
+from idio import *
+```
 
 ---
 <br>
 
 ## acknowledgments
 
-The logic module (`src/utils/logic.py`) is adapted from materials accompanying:
+The formal logic module (`src/utils/logic.py`) is adapted from materials accompanying:
 
 > Gonczarowski, Y. A. & Nisan, N. (2022). *Mathematical Logic through Python*. Cambridge University Press. **[www.LogicThruPython.org](http://www.LogicThruPython.org)**
 

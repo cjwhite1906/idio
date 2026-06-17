@@ -5,7 +5,7 @@
 # Import Statements
 from IPython.display import display, HTML
 from phonetic_manipulation import phonetic_manipulation
-from typing import Callable, Dict, List, Sequence, Set, Tuple, Union
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
 from collections.abc import Sequence as ABCSequence
 from utils.tools import memoized_parameterless_method, contains_subsequence, replace_subsequences, flatten_list
 from anytree import Node, RenderTree
@@ -109,11 +109,12 @@ class Feature():
     """A categorical feature of a syntactic object, corresponding to its role as a constituent in a syntactic phrase structure. The distinguishing factor in a public object's resultant inclusion in a category (K) following the application of a synthetic rule on a sequence of lower-level public objects. Every category is defined by a set of at least one categorical feature.
 
     Attributes:
-        tag:            Short designator of the feature
-        descriptor:     Full description of the usage
+        marker (`str`):                             Short designator of the feature.
+        descriptor (`str`):                         Full description of the usage.
+        meaning (`Expression | NLTKExpression`):    The semantic value associated with this feature; serves as the head function `x` when composing constituents whose head bears this feature.
     """
 
-    def __init__(self, marker: str, descriptor: str=None):
+    def __init__(self, marker: str, descriptor: str=None, meaning: Union['Expression', 'NLTKExpression']=None):
         """Initializes a `Feature` object.
 
         Parameters: (same as class attributes)
@@ -122,6 +123,7 @@ class Feature():
         # Use provided marker or generate a default like 'PhraseStructure_###'
         self.marker = marker if marker is not None else f"PhraseStructure_{''.join(str(random.randint(0,9)) for _ in range(3))}"
         self.descriptor = descriptor
+        self.meaning = meaning
 
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -708,21 +710,22 @@ class PhraseStructure(SyntacticObject):
         struct (`dict`)                     Hierarchically-ordered structure of syntactic objects
     """
     
-    def __init__(self, marker: str, left: SyntacticObject, right: SyntacticObject, features: FeatureSet, last_operation: Union[str, callable] = 'iso', rule: SyntheticRule = None):
+    def __init__(self, marker: str, left: SyntacticObject, right: Optional[SyntacticObject] = None, features: FeatureSet = None, last_operation: Union[str, callable] = 'iso', rule: SyntheticRule = None):
 
         """
         Parameters:
             marker:         Label for the resulting phrase structure.
-            left:           Left constituent syntactic object.
-            right:          Right constituent syntactic object.
+            left:           Left (or sole) constituent syntactic object.
+            right:          Right constituent syntactic object. ``None`` for unary phrase structures.
             features:       Feature set for the head of this structure.
             last_operation: The phonological merge operation. Either a string key (e.g. ``'iso'``) or
-                            a callable ``(left, right) -> PhonemicSequence``. Defaults to ``'iso'``.
+                            a callable. For binary structures, the callable receives ``(left, right)``;
+                            for unary structures, it receives ``(left,)``. Defaults to ``'iso'``.
             rule:           The `SyntheticRule` that produced this structure. When supplied, it is
                             included in ``self.rules`` alongside the rules of both constituents.
         """
 
-        assert is_syntactic_chain([left, right])
+        assert is_syntactic_chain([left] if right is None else [left, right])
 
         if not features or not all(isinstance(f, Feature) for f in features):
             raise ValueError("features must be a non-empty set of Feature instances.")
@@ -731,13 +734,15 @@ class PhraseStructure(SyntacticObject):
         self.sign = None
         self.features = features
         self.last_operation = last_operation
-        self.constituents = (left, right)
-        self.rules = (rule, left.rules, right.rules) if rule else (left.rules, right.rules)
+        self.constituents = (left,) if right is None else (left, right)
+        self.rules = (rule, left.rules, *([] if right is None else [right.rules])) if rule else (left.rules, *([] if right is None else [right.rules]))
 
         # TODO: Think about how to handle phonotactic rules i.e. /k/ + /z/ -> /ks/
 
         # phonemes
-        if last_operation == 'agg':
+        if right is None:
+            self.phonemes = left.phonemes or ()
+        elif last_operation == 'agg':
             self.phonemes = (left.phonemes or ()) + (right.phonemes or ())
         elif last_operation == 'iso':
             self.phonemes = (left.phonemes or ()) + (Phoneme('#'),) + (right.phonemes or ())  # '#' = word boundary
@@ -747,7 +752,9 @@ class PhraseStructure(SyntacticObject):
             self.phonemes = None
 
         # linear sequence of syntactic objects (syntactic chain)
-        if isinstance(left, LexicalItem) and isinstance(right, LexicalItem):
+        if right is None:
+            self.chain: SyntacticChain = (left,) if isinstance(left, LexicalItem) else left.chain
+        elif isinstance(left, LexicalItem) and isinstance(right, LexicalItem):
             self.chain: SyntacticChain = (left, right)
         else:
             self.chain: SyntacticChain = tuple(flatten_list([list(s.chain) if isinstance(s, PhraseStructure) else s for s in (left, right)]))
@@ -795,16 +802,23 @@ class PhraseStructure(SyntacticObject):
 
         Parameters:
             level (`str`): Attribute of each `SyntacticObject` to display at each node. Defaults to ``'features'``.
+                           Use ``'mixed'`` to show ``.marker`` for `LexicalItem` leaves and ``.features`` for all
+                           other nodes.
         """
+
+        def _label(obj):
+            if level == 'mixed':
+                return str(obj.marker if isinstance(obj, LexicalItem) else obj.features)
+            return str(getattr(obj, level))
 
         def _build(item, parent=None):
             if isinstance(item, tuple):
-                node = Node(str(getattr(item[0], level)), parent=parent)
+                node = Node(_label(item[0]), parent=parent)
                 for child in item[1:]:
                     _build(child, parent=node)
                 return node
             else:
-                return Node(str(getattr(item, level)), parent=parent)
+                return Node(_label(item), parent=parent)
 
         root = _build(self.tree())
 
@@ -820,7 +834,7 @@ class SentenceFragment(PhraseStructure):
     """A PhraseStructure representing an incomplete or partial syntactic structure —
     one that does not form a full, grammatically self-contained sentence.
 
-    Produced by default from `SyntaxRule.apply()` and `SyntaxRule.integrate()`.
+    Produced by default from `SyntaxRule.apply()` and `SyntaxRule.assemble()`.
     """
 
     @memoized_parameterless_method
@@ -831,7 +845,7 @@ class SentenceFragment(PhraseStructure):
 class Sentence(PhraseStructure):
     """A PhraseStructure conveying a complete thought in a given language.
 
-    Produced by `SyntaxRule.apply()` and `SyntaxRule.integrate()` when
+    Produced by `SyntaxRule.apply()` and `SyntaxRule.assemble()` when
     ``is_complete_sentence=True`` is passed.
     """
 
@@ -856,11 +870,45 @@ class SyntacticMergeError(Exception):
 
 _SEMANTIC_RULE_VAR_INDEX = 0
 
+def eta_reduce(expr: NLTKExpression) -> NLTKExpression:
+    """Recursively applies eta-reduction to an NLTK logic expression.
+
+    Reduces ``\\x.F(x)`` to ``F`` at every level of the expression tree, provided
+    ``x`` is not free in ``F``. Beta-reduction via ``simplify()`` should be applied
+    first; eta-reduction is then applied as a post-pass to eliminate redundant
+    lambda abstractions that remain after substitution.
+
+    Parameters:
+        expr:   An ``nltk.sem.logic.Expression``.
+
+    Returns:
+        The eta-reduced expression.
+    """
+    if isinstance(expr, LambdaExpression):
+        new_term = eta_reduce(expr.term)
+        if (isinstance(new_term, ApplicationExpression)
+                and isinstance(new_term.argument, AbstractVariableExpression)
+                and new_term.argument.variable == expr.variable
+                and expr.variable not in new_term.function.free()):
+            return eta_reduce(new_term.function)
+        return LambdaExpression(expr.variable, new_term)
+    elif isinstance(expr, ApplicationExpression):
+        return ApplicationExpression(eta_reduce(expr.function), eta_reduce(expr.argument))
+    elif isinstance(expr, NegatedExpression):
+        return expr.__class__(eta_reduce(expr.term))
+    elif isinstance(expr, BinaryExpression):
+        return expr.__class__(eta_reduce(expr.first), eta_reduce(expr.second))
+    elif isinstance(expr, QuantifiedExpression):
+        return expr.__class__(expr.variable, eta_reduce(expr.term))
+    else:
+        return expr
+
+
 class SemanticRule:
     """A lambda-function describing the application of one expression on another.
 
-    `G0` and `G1` are the pre-defined *structural semantic rules*, which encode the two
-    canonical argument orders (`x(y)(z)` and `x(z)(y)`) used during syntactic merge.
+    `G0` and `G1` are the pre-defined combinators, encoding the two canonical argument
+    orders (`x(y)(z)` and `x(z)(y)`) used during syntactic merge.
     Custom `SemanticRule` objects may be defined freely for any other semantic operation.
 
     Attributes:
@@ -871,22 +919,25 @@ class SemanticRule:
         apply():            Applies the rule to specified inputs.
     """
 
-    def __init__(self, marker: str, expression: str):
+    def __init__(self, marker: str, expression: Union[str, NLTKExpression]):
         """Initializes a `SemanticRule` object from specified input parameters.
 
         Parameters:
             marker:     Unique identifier string. `'G0'` and `'G1'` are reserved for the
-                        structural semantic rules; any other marker defines a custom rule.
-            expression: NLTK logic string encoding the application order.
+                        pre-defined combinators; any other marker defines a custom rule.
+            expression: NLTK logic string or already-parsed `NLTKExpression`.
         """
         self.marker = marker
 
-        # replace x0/y0/z0 with xN/yN/zN, where N increments each time a SemanticRule 
-        # is created. This uses a module-level counter to keep a running in-memory count
-        global _SEMANTIC_RULE_VAR_INDEX
-        _SEMANTIC_RULE_VAR_INDEX += 1
-        expression = re.sub(r'([xyz])0', lambda m: f"{m.group(1)}{_SEMANTIC_RULE_VAR_INDEX}", expression)
-        self.expression = NLTKExpression.fromstring(expression)
+        if isinstance(expression, str):
+            # replace x0/y0/z0 with xN/yN/zN, where N increments each time a SemanticRule
+            # is created. This uses a module-level counter to keep a running in-memory count
+            global _SEMANTIC_RULE_VAR_INDEX
+            _SEMANTIC_RULE_VAR_INDEX += 1
+            expression = re.sub(r'([xyz])0', lambda m: f"{m.group(1)}{_SEMANTIC_RULE_VAR_INDEX}", expression)
+            self.expression = NLTKExpression.fromstring(expression)
+        else:
+            self.expression = expression
         
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -898,36 +949,59 @@ class SemanticRule:
         
         return(f"SemanticRule | {self.expression}")
 
-    def apply(self, x: Union[Callable, NLTKExpression], y: Union[Expression, NLTKExpression], z: Union[Expression, NLTKExpression]):
+    def apply(self, y: Union[Expression, NLTKExpression], z: Union[Expression, NLTKExpression] = I):
         """Applies the `SemanticRule` expression to its arguments in the order encoded.
 
-            G0.apply(x, y, z)   →   x(y)(z)
-            G1.apply(x, y, z)   →   x(z)(y)
+            G0(x).apply(y, z)   →   x(y)(z)
+            G1(x).apply(y, z)   →   x(z)(y)
 
-        `x` is the head function of the construct. For structural rules (`G0`, `G1`), `x`
-        may be a Python-native callable operating on `idio.utils.logic.Expression` objects or an `nltk.sem.logic.Expression`. 
+        `G` (`G0`/`G1`) is the combinator, determining the argument order in which the head function is applied to the constituent arguments. `x` is the head function — the semantic entry of the structural head, drawn from the idiolect. The applied combinator `G(x)` is stored as `GrammarRule.semantic_rule` and represents the composed semantic rule for a specific grammatical construction.
+        
+        **Current implementation only supports `nltk.sem.logic.Expression` objects. Future release to include Python-native callable operating on `idio.utils.logic.Expression` objects.
 
         Parameters:
-            x:      The phrase head argument — an `Expression` or `nltk.sem.logic.Expression`.
-            y,z:    The constituent element arguments — an `Expression` or `nltk.sem.logic.Expression`.
+            y:      The first constituent element argument — an `Expression` or `nltk.sem.logic.Expression`.
+            z:      The second constituent element argument. Defaults to the identity function `I`,
+                    allowing unary semantic rules to be applied with a single constituent.
 
         Returns:
             The result of applying the `SemanticRule` expression to its arguments in the order encoded.
         """
-        if isinstance(x, NLTKExpression):
+        #debug
+        # print(self.expression, y, z)
+        if isinstance(self.expression, NLTKExpression):
+            z_expr = NLTKExpression.fromstring(r'\A . A') if z is I else z
             return ApplicationExpression(
-                ApplicationExpression(
-                    ApplicationExpression(self.expression, x), y), z).simplify()
-        elif callable(x):
-            if self.marker == 'G0':
-                exp = lambda a: lambda b: a(b)
-            elif self.marker == 'G1':
-                exp = lambda a: lambda b: lambda c: a(c)(b)
-            else:
-                raise SemanticMergeError(f"Semantic expression marker {self.marker} not recognized.")
-            return exp(x)(y)(z)
+                ApplicationExpression(self.expression, y), z_expr).simplify()
+        elif callable(self.expression): #TODO: Handle callables
+            pass
         else:
             raise SemanticMergeError(f"Arguments must be callable or NLTKExpression, got {type(x).__name__}")
+
+    def assemble(self, seq: list, window: int = 2):
+        """Applies the rule to the first matching window in a sequence of semantic expressions.
+
+        Scans left-to-right with a sliding window of the given width, stops at the first position
+        where ``apply()`` succeeds, collapses that window in-place, and returns.
+
+        Parameters:
+            seq:        Sequence of `Expression` or `NLTKExpression` semantic values.
+            window:     Sliding window width — 1 for unary rules, 2 for binary. Defaults to 2.
+
+        Returns:
+            The collapsed expression if the sequence reduced to a single value, otherwise a tuple of
+            remaining values.
+        """
+        input_list = list(seq)
+        i = 0
+        while i <= len(input_list) - window:
+            try:
+                result = self.apply(*input_list[i:i + window])
+                input_list[i:i + window] = [result]
+                break
+            except SemanticMergeError:
+                i += 1
+        return input_list[0] if len(input_list) == 1 else tuple(input_list)
 
 
 # Semantic rules are pre-defined: the two canonical argument orders for syntactic merge.
@@ -962,7 +1036,7 @@ class SyntaxRule(SyntheticRule):
         merge():                        Applies the syntactic rule upon its constituents.
     """
 
-    def __init__(self, marker: str, formula: str, constituents: tuple, head: Feature, operation: Union[str, callable] = None, is_sentence: bool = False):
+    def __init__(self, marker: str, formula: str, constituents: tuple, head: Union[Feature, 'FeatureSet'], operation: Union[str, callable] = None, is_clause: bool = False):
         """Initializes a `SyntaxRule` object from specified input parameters.
 
         Parameters:
@@ -970,23 +1044,26 @@ class SyntaxRule(SyntheticRule):
             formula:        Specifies the syntactic operation and constituents.
                             If ``operation`` is not supplied, it is derived from the formula:
                             ``'+'`` between constituents implies ``'agg'``; a space implies ``'iso'``.
-            is_sentence:    If ``True``, ``apply()`` and ``integrate()`` produce `Sentence` objects
+            is_clause:    If ``True``, ``apply()`` and ``assemble()`` produce `Sentence` objects
                             instead of `SentenceFragment`. Default ``False``.
         """
-        super().__init__({head})
+        super().__init__(head if isinstance(head, set) else {head})
         self.marker = marker
+        _T = r'(?:\w+|\{[^}]+\})'   # token: plain name or set notation {A, B}
         if operation is not None:
             self.operation = operation
-        elif re.fullmatch(r'\w+ \+ \w+ -> \w+', formula):
-            self.operation = 'agg'
-        elif re.fullmatch(r'\w+ \w+ -> \w+', formula):
-            self.operation = 'iso'
+        elif re.fullmatch(rf'{_T} \+ {_T} -> {_T}', formula):
+            self.operation = 'agg'                  # agglutination
+        elif re.fullmatch(rf'{_T} {_T} -> {_T}', formula):
+            self.operation = 'iso'                  # isolative addition
+        elif re.fullmatch(rf'{_T} -> {_T}', formula):
+            self.operation = I                      # identity
         else:
-            raise ValueError(f"Cannot derive operation from formula {formula!r}. Expected 'A B -> C' (iso) or 'A + B -> C' (agg).")
+            raise ValueError(f"Cannot derive operation from formula {formula!r}. Expected 'A -> B' (unary), 'A B -> C' (iso), or 'A + B -> C' (agg).")
         self.constituents = constituents
         self.head = head
         self.formula = formula
-        self.is_sentence = is_sentence
+        self.is_clause = is_clause
         
        
     @memoized_parameterless_method
@@ -1005,13 +1082,13 @@ class SyntaxRule(SyntheticRule):
 
         For binary rules (``len(constituents) == 2``), checks whether x and y satisfy the rule's
         constituent feature requirements and returns a `SentenceFragment` on success (or a `Sentence`
-        if the rule was constructed with ``is_sentence=True``).
+        if the rule was constructed with ``is_clause=True``).
 
         For unary rules (``len(constituents) == 1``), checks whether x satisfies the single
         constituent requirement and returns ``self.operation(x)`` on success.
 
         In both cases, returns the unaltered input as a tuple on mismatch (or raises if strict=True).
-        For applying a rule repeatedly across a longer chain, use `integrate()`.
+        For applying a rule repeatedly across a longer chain, use `assemble()`.
 
         May be called with a SyntacticChain or individual positional arguments:
 
@@ -1021,7 +1098,7 @@ class SyntaxRule(SyntheticRule):
 
         Example:
             F0.apply(_a, _man)   # Det + CN → SentenceFragment
-            Fs.apply(_a, _man)   # Det + CN → Sentence  (Fs constructed with is_sentence=True)
+            Fs.apply(_a, _man)   # Det + CN → Sentence  (Fs constructed with is_clause=True)
             F2.apply(_knife)     # CN → operation(_knife)
 
         Parameters:
@@ -1047,15 +1124,22 @@ class SyntaxRule(SyntheticRule):
         else:
             raise SyntacticMergeError("Must specify a sequence of length 1 or 2")
 
-        xi_1 = {self.constituents[0]}
+        xi_1 = self.constituents[0] if isinstance(self.constituents[0], set) else {self.constituents[0]}
+        head_features = self.head if isinstance(self.head, set) else {self.head}
 
         ## check x against the first (and possibly only) constituent requirement
         x_match = len(set(x.features).intersection(xi_1)) == len(xi_1)
 
         if len(self.constituents) == 1:
-            ## unary rule — only x is evaluated; operation(x) produces the result
+            ## unary rule: only x is evaluated; wraps x in a SentenceFragment (or Sentence) with the head feature
             if x_match:
-                return self.operation(x)
+                if callable(self.operation) and self.operation != I:
+                    # user-defined lambda: it defines the output type directly (Word, Morpheme, etc.)
+                    # I is excluded — it is the built-in identity sentinel for standard unary rules and
+                    # must fall through to the PhraseStructure path so head_features are applied correctly
+                    return self.operation(x)
+                cls = Sentence if self.is_clause else SentenceFragment
+                return cls(marker if marker is not None else f"#{random_string()}", x, None, head_features, self.operation, rule=self)
             else:
                 if strict:
                     raise SyntacticMergeError("Constituent does not match the syntactic features necessary to apply this rule!")
@@ -1063,35 +1147,33 @@ class SyntaxRule(SyntheticRule):
                     return tuple(seq)
 
         else:
-            ## binary rule — check y against the second constituent requirement
-            xi_2 = {self.constituents[1]}
+            ## binary rule: check y against the second constituent requirement
+            xi_2 = self.constituents[1] if isinstance(self.constituents[1], set) else {self.constituents[1]}
             y_match = y is not None and len(set(y.features).intersection(xi_2)) == len(xi_2)
 
             if x_match and y_match:
-                ## TODO: account for syntactic rules with multi-feature constituents (?)
-                if isinstance(self.operation, str):
-                    cls = Sentence if self.is_sentence else SentenceFragment
-                    return cls(marker if marker is not None else f"#{random_string()}", x, y, {self.head}, self.operation, rule=self)
-                else:
-                    return self.operation(x, y)
+                if callable(self.operation) and self.operation != I:
+                    return self.operation(x, y)  # lambda defines the output type (Word, Morpheme, etc.): don't automatically wrap in PhraseStructure
+                cls = Sentence if self.is_clause else SentenceFragment
+                return cls(marker if marker is not None else f"#{random_string()}", x, y, head_features, self.operation, rule=self)
             else:
                 if strict:
                     raise SyntacticMergeError("Constituents do not match the syntactic features necessary to apply this rule!")
                 else:
                     return tuple(seq)
                 
-    def integrate(self, seq: SyntacticChain, marker: str=None, first_instance_only: bool=False) -> SyntacticChain:
+    def assemble(self, seq: SyntacticChain, marker: str=None, first_instance_only: bool=False) -> SyntacticChain:
         """Folds the rule across an arbitrarily long `SyntacticChain`, replacing every matching element or pair.
 
         For unary rules (``len(constituents) == 1``), scans each element and replaces it with
         ``operation(x)`` in-place. For binary rules, scans consecutive pairs and replaces each
-        matching (x, y) with a `SentenceFragment` (or `Sentence` if ``is_sentence=True``).
-        Unlike `apply()`, which operates on a single element or pair, `integrate()` keeps scanning
+        matching (x, y) with a `SentenceFragment` (or `Sentence` if ``is_clause=True``).
+        Unlike `apply()`, which operates on a single element or pair, `assemble()` keeps scanning
         after a successful merge and can produce multiple results in one call.
 
         Examples:
-            F0.integrate([_a, _man, _the, _dog])   # binary: merges every Det+CN pair
-            F2.integrate([_knife, _fork, _spoon])  # unary: applies lenition to every CN
+            F0.assemble([_a, _man, _the, _dog])   # binary: merges every Det+CN pair
+            F2.assemble([_knife, _fork, _spoon])  # unary: applies lenition to every CN
 
         Parameters:
             seq (`SyntacticChain`):         The chain to scan; elements may be `Word`, `Morpheme`, or `PhraseStructure`.
@@ -1102,37 +1184,19 @@ class SyntaxRule(SyntheticRule):
         Returns:
             tuple: The modified chain with matching elements/pairs replaced by the rule result.
         """
-        left = self.constituents[0]
-        head = self.head
-        cls = Sentence if self.is_sentence else SentenceFragment
-
+        window = len(self.constituents)
         input_list = list(seq)
-
-        if len(self.constituents) == 1:
-            ## unary rule — scan each element and replace matching ones with operation(x)
-            for i in range(len(input_list)):
-                x = input_list[i]
-                if left in x.features:
-                    input_list[i] = self.operation(x)
-                    if first_instance_only:
-                        break
-
-        else:
-            ## binary rule — scan consecutive pairs
-            right = self.constituents[1]
-            for i in range(len(input_list) - 1):
-                if i < len(input_list) - 1:
-                    x = input_list[i]
-                    y = input_list[i + 1]
-                    if left in x.features and right in y.features:
-                        if isinstance(self.operation, str):
-                            input_list[i:i + 2] = [cls(marker if marker is not None else f"#{random_string()}", x, y, {head}, self.operation, rule=self)]
-                        else:
-                            input_list[i:i + 2] = [self.operation(x, y)]
-                        if first_instance_only:
-                            break
-
-        ## unwrap if single PhraseStructure, otherwise return as tuple
+        i = 0
+        while i <= len(input_list) - window:
+            result = self.apply(*input_list[i:i + window], marker=marker)
+            if not isinstance(result, tuple):
+                input_list[i:i + window] = [result]
+                if first_instance_only:
+                    break
+                if window == 1:
+                    i += 1
+            else:
+                i += 1
         result = tuple(input_list)
         if len(result) == 1 and isinstance(result[0], PhraseStructure):
             return result[0]
@@ -1199,12 +1263,31 @@ class ConstructionRule(SyntheticRule):
 
 
 class GrammarRule:
-    apply = lambda self, x: I(x)
 
-    def __init__(self, marker: str, synthetic_rule: SyntheticRule, semantic_rule: SemanticRule):
+    def __init__(self, marker: str, synthetic_rule: SyntheticRule, semantic_rule: 'SemanticRule'):
         self.marker = marker
         self.syntactic_rule = synthetic_rule
         self.semantic_rule = semantic_rule
+
+    def apply(self, syntactic_objects: SyntacticChain, semantic_expressions: list, marker: str = None) -> Tuple[Union[SyntacticObject, Tuple], Union[NLTKExpression, 'Expression']]:
+        """Applies both the syntactic and semantic rules to their respective input sequences.
+
+        Parameters:
+            syntactic_objects:      Sequence of `SyntacticObject`s forwarded to ``self.syntactic_rule.apply()``.
+            semantic_expressions:   Sequence of `Expression` or `NLTKExpression` semantic values forwarded to
+                                    ``self.semantic_rule``, which stores the applied combinator `G(x)`.
+            marker:                 Optional marker for the resulting phrase structure.
+
+        Returns:
+            ``(syntactic_result, semantic_result)`` — the phrase structure and composed expression.
+        """
+        syntactic_result = self.syntactic_rule.apply(*syntactic_objects, marker=marker)
+        if isinstance(syntactic_result, tuple):
+            return syntactic_result, None  # skip semantic evaluation; assemble() checks syn_result first
+        y = semantic_expressions[0]
+        z = semantic_expressions[1] if len(semantic_expressions) > 1 else NLTKExpression.fromstring(r'\A . A')
+        semantic_result = eta_reduce(ApplicationExpression(ApplicationExpression(self.semantic_rule.expression, y), z).simplify())
+        return syntactic_result, semantic_result
         
     @memoized_parameterless_method
     def __repr__(self) -> str:
@@ -1215,6 +1298,64 @@ class GrammarRule:
         """
         return(f'GrammarRule | {self.syntactic_rule.formula.replace("->", "→")} : {self.semantic_rule.expression}')
     
+    def assemble(self, syntactic_objects: SyntacticChain, semantic_expressions: list, marker: str = None, first_instance_only: bool = False):
+        """Folds the grammar rule across two parallel sequences of syntactic objects and semantic expressions.
+
+        The two sequences must be the same length; a ``ValueError`` is raised otherwise.
+
+        Merging is carried out **bottom-up**: the syntactic objects are the sole arbiter of whether
+        a composition step applies at a given position. When ``self.syntactic_rule`` matches a window
+        of syntactic objects, the semantic expressions at the *same* window positions are immediately
+        composed using ``self.semantic_rule``. Neither sequence is modified unless both operations
+        succeed, keeping them in lock-step. This mirrors classical bottom-up compositionality, where
+        syntactic structure licenses and determines the form of the corresponding semantic operation.
+
+        Both lists are scanned with a **greedy** sliding window: on a successful merge the index
+        does *not* advance, so the newly merged object is immediately re-tested against the next
+        element, allowing left-to-right chaining in a single pass. The window advances only on
+        syntactic mismatch or ``SemanticMergeError``.
+
+        Parameters:
+            syntactic_objects:      Sequence of `SyntacticObject`s.
+            semantic_expressions:   Parallel sequence of `Expression` or `NLTKExpression` values.
+            marker:                 Optional marker forwarded to the syntactic rule.
+            first_instance_only:    If ``True``, stops after the first successful application.
+
+        Returns:
+            ``(syntactic_result, semantic_result)`` — unwrapped scalars if both sequences collapsed
+            to a single element, otherwise both returned as tuples.
+        """
+        if len(syntactic_objects) != len(semantic_expressions):
+            raise ValueError(
+                f"syntactic_objects and semantic_expressions must be the same length "
+                f"(got {len(syntactic_objects)} and {len(semantic_expressions)})"
+            )
+        window = len(self.syntactic_rule.constituents)
+        syn_list = list(syntactic_objects)
+        sem_list = list(semantic_expressions)
+        i = 0
+        while i <= len(syn_list) - window:
+            try:
+                syn_result, sem_result = self.apply(
+                    syn_list[i:i + window],
+                    sem_list[i:i + window],
+                    marker=marker
+                )
+                if not isinstance(syn_result, tuple):
+                    syn_list[i:i + window] = [syn_result]
+                    sem_list[i:i + window] = [sem_result]
+                    if first_instance_only:
+                        break
+                    if window == 1:
+                        i += 1
+                else:
+                    i += 1
+            except SemanticMergeError:
+                i += 1
+        if len(syn_list) == 1:
+            return syn_list[0], sem_list[0]
+        return tuple(syn_list), tuple(sem_list)
+
     #TODO: merge() is currently broken — self.semantic_rule.apply() requires (x, y, z) positional
     # args but merge() passes the raw SyntacticChain. Fixing this requires either (a) accessing a
     # Language context to look up get_meaning() for each constituent, or (b) rethinking the
@@ -1434,14 +1575,25 @@ class Language:
         """
         ## Simple lookup of feature codes
         if isinstance(s, str):
-            return Feature(s, descriptor=self._features_idx.loc[s, 'Description'])
+            try:
+                raw = self._idiolect_idx.loc['^' + s, 'SemanticRuleFormula']
+                meaning = NLTKExpression.fromstring(raw) if raw and not pd.isna(raw) else None
+            except KeyError:
+                meaning = None
+            if re.fullmatch(r'\{[^}]+\}', s):
+                ## Set notation like "{CN, NN}" — parse each member, look each up individually, share the meaning
+                markers = [m.strip() for m in s[1:-1].split(',')]
+                return {Feature(m, descriptor=self._features_idx.loc[m, 'Description'], meaning=meaning) for m in markers}
+            else:
+                row = self._features_idx.loc[s]
+                return Feature(s, descriptor=row['Description'], meaning=meaning)
         ## Look up multiple feature codes as in a set
         elif isinstance(s, set):
             return set([self.get_syntactic_feature(phi) for phi in s])
         else:
             raise ValueError("Input must be string or set!")
     
-    def parse_syntactic_rule(self, marker: str=None, form: str=None):
+    def parse_syntactic_rule(self, marker: str=None, form: str=None, is_clause: bool=False):
         """Parses a syntactic rule formula from a string like:
         
             "A -> B"
@@ -1457,71 +1609,44 @@ class Language:
         
         
         antecedent, consequent = form.split(' -> ')
-            
-        ## Words, Morphemes
+
+        ## Tokenise consequent: handles plain "CN" or set notation "{CN, NN}"
+        c_tokens = re.findall(r'\{[^}]+\}|\w+', consequent)
+        if len(c_tokens) != 1:
+            raise ValueError(f"Consequent must be a single feature or set, got: {consequent!r}")
+        c = c_tokens[0]
+
+        ## Construction Rules -> Lexical Items
         if is_phonetic(antecedent):
             constituents = self.read_phonemes(antecedent) ## `Constituents`
-            if re.search(r'\{.*\}', consequent): 
-                consequent = set(consequent[1:-1].split(', '))
-            head = self.get_syntactic_feature(consequent) ## `Head`
+            head = self.get_syntactic_feature(c) ## `Head`
             syntactic_operation = 'concat'
-            
-            
-        
-        ## Rules
+
+        ## Syntactic Rules -> Phrase Structures
         else:
-            
-            c = consequent
-            
-            ## A -> B
-            if re.search(r'^\w+$', antecedent):
-                a = antecedent
-                syntactic_operation = None   
-                
-                syntactic_feature_a = self.get_syntactic_feature(a)
-                syntactic_feature_c = self.get_syntactic_feature(c)
-                
+            ## Tokenise antecedent treating {…} groups as atomic: handles plain names and set-notation in any position
+            tokens = re.findall(r'\{[^}]+\}|\w+', antecedent)
 
-                ## `Constituents`, `Head`
-                constituents = tuple([syntactic_feature_a])
-                head = syntactic_feature_c
-            
-            ## A + B-> C
-            ## A B -> C
-            elif re.search(r'(' + re.escape(_sign['agg']) + '|' + '(?<!,)\s' + ')', antecedent):
+            ## A -> B  (unary; A may be "{A1, A2}")
+            if len(tokens) == 1:
+                syntactic_operation = None
+                syntactic_feature_a = self.get_syntactic_feature(tokens[0])
+                constituents = (syntactic_feature_a,)
 
-                
-                if re.search(re.escape(_sign['agg']), antecedent):
-                    a, b = antecedent.split(_sign['agg'])
-                    syntactic_operation = 'agg'
-
-                elif re.search(r'(?<!,)\s', antecedent):
-                    a, b = re.split(r'(?<![,+>])\s', antecedent)
-                    syntactic_operation = 'iso'
-                    
-                else:
-                    raise ValueError(f"Invalid formula: {form}!")
-                    
-                ## constituent feature designators can be sets or sequences, these are inclusive of the features that can stand in their place
-                if re.search(r'\{.*\}', a): 
-                    a = set(a[1:-1].split(', '))
-                if re.search(r'\{.*\}', b): 
-                    b = set(b[1:-1].split(', '))
-        
-
-                syntactic_feature_a = self.get_syntactic_feature(a)
-                syntactic_feature_b = self.get_syntactic_feature(b)
-                syntactic_feature_c = self.get_syntactic_feature(c)
-                
-                
+            ## A B -> C  or  A + B -> C  (binary; A or B may be "{A1, A2}")
+            elif len(tokens) == 2:
+                syntactic_operation = 'agg' if re.search(re.escape(_sign['agg']), antecedent) else 'iso'
+                syntactic_feature_a = self.get_syntactic_feature(tokens[0])
+                syntactic_feature_b = self.get_syntactic_feature(tokens[1])
                 constituents = (syntactic_feature_a, syntactic_feature_b)
-                head = syntactic_feature_c
-                
+
             else:
                 raise ValueError(f"Invalid formula: {form}!")
+
+            head = self.get_syntactic_feature(c)
             
                 
-        return SyntaxRule(marker=marker, formula=form, constituents=constituents, head=head, operation=syntactic_operation)    
+        return SyntaxRule(marker=marker, formula=form, constituents=constituents, head=head, operation=syntactic_operation, is_clause=is_clause)
 
     def parse_semantic_rule(self, marker: str=None, form: str=None):
         """Parses a semantic rule formula from a string like:
@@ -1609,10 +1734,47 @@ class Language:
         syntactic_rule_name = self._grammar_idx.loc[id, 'SyntaxRuleName']
         semantic_rule_name  = self._grammar_idx.loc[id, 'SemanticRuleName']
 
-        F = self.get_syntactic_rule(syntactic_rule_name)
-        G = eval(semantic_rule_name) ## either G0 or G1
+        syntactic_rule = self.get_syntactic_rule(syntactic_rule_name)
 
-        return GrammarRule(id, F, G)  # positional — matches synthetic_rule, semantic_rule
+        m = re.fullmatch(r'(\w+)\((\^.+)\)', semantic_rule_name.strip())
+        if m:
+            G = eval(m.group(1))
+            head_function_key = m.group(2)
+            try:
+                raw = self._idiolect_idx.loc[head_function_key, 'SemanticRuleFormula']
+                head_function = NLTKExpression.fromstring(raw) if raw and not pd.isna(raw) else None
+            except KeyError:
+                head_function = None
+            if head_function is None:
+                raise ValueError(
+                    f"No SemanticRuleFormula found for head function key '{head_function_key}' — "
+                    f"add an entry to the idiolect CSV"
+                )
+            if isinstance(head_function, NLTKExpression):
+                semantic_rule = SemanticRule(id, ApplicationExpression(G.expression, head_function).simplify())
+            elif callable(head_function):
+                if G.marker == 'G0':
+                    G = lambda a: lambda b: a(b)
+                elif G.marker == 'G1':
+                    G = lambda a: lambda b: lambda c: a(c)(b)
+                else:
+                    raise SemanticMergeError(f"Combinator marker {G.marker} not recognized.")
+                semantic_rule = SemanticRule(id, G(head_function))
+            else:
+                raise SemanticMergeError(f"Arguments must be callable or NLTKExpression, got {type(head_function).__name__}")
+
+        else:
+            try:
+                ## look up the semantic rule designator in the idiolect
+                formula = self._idiolect_idx.loc[semantic_rule_name, 'SemanticRuleFormula']
+            except KeyError:
+                raise ValueError(
+                    f"No SemanticRuleFormula found for key '{semantic_rule_name}' — "
+                    f"add an entry to the idiolect CSV"
+                )
+            semantic_rule = SemanticRule(id, formula)
+
+        return GrammarRule(id, syntactic_rule, semantic_rule)
     
     def get_syntactic_rule(self, id: str) -> SyntaxRule:
         """Grabs a rule from the 'mediolect' struct based on its unique lookup name, i.e. F0, F1, etc.
@@ -1625,8 +1787,10 @@ class Language:
         
         """
         if id not in self._syntactic_rule_cache:
-            formula = self._mediolect_idx.loc[id, 'SyntaxRuleFormula']
-            self._syntactic_rule_cache[id] = self.parse_syntactic_rule(id, formula)
+            row = self._mediolect_idx.loc[id]
+            formula = row['SyntaxRuleFormula']
+            is_clause = bool(row['IsClause'])
+            self._syntactic_rule_cache[id] = self.parse_syntactic_rule(id, formula, is_clause=is_clause)
         return self._syntactic_rule_cache[id]
         
     def get_semantic_rule(self, id: str) -> SemanticRule:
@@ -1690,32 +1854,32 @@ class Language:
             return Morpheme(marker, features, token=token, phonemes=phonemes)
     
     
-    def get_phonemes(self, lexical_item: 'LexicalItem') -> PhonemicSequence:
-        """Returns the `PhonemicSequence` associated with a given `LexicalItem` in this language.
+    def get_phonemes(self, token: str) -> PhonemicSequence:
+        """Returns the `PhonemicSequence` associated with a given token in this language.
 
         Parameters:
-            lexical_item: A `LexicalItem` or `Morpheme` object.
+            token: The string token identifying a lexical item (e.g. ``'man'``).
 
         Returns:
             The sequence of `Phoneme` objects corresponding to the lexical item's pronunciation.
         """
-        row = self._grammar_idx.loc[lexical_item.token]
+        row = self._grammar_idx.loc[token]
         return self.get_syntactic_rule(row['SyntaxRuleName']).constituents
 
-    def get_features(self, lexical_item: 'LexicalItem') -> FeatureSet:
-        """Returns the `FeatureSet` associated with a given `LexicalItem` in this language.
+    def get_features(self, token: str) -> FeatureSet:
+        """Returns the `FeatureSet` associated with a given token in this language.
 
         Parameters:
-            lexical_item: A `LexicalItem` or `Morpheme` object.
+            token: The string token identifying a lexical item (e.g. ``'man'``).
 
         Returns:
             The set of syntactic features for the lexical item.
         """
-        row = self._grammar_idx.loc[lexical_item.token]
+        row = self._grammar_idx.loc[token]
         head = self.get_syntactic_rule(row['SyntaxRuleName']).head
         return head if isinstance(head, set) else {head}
 
-    def get_meaning(self, lexical_item: 'LexicalItem'):
+    def get_meaning(self, token: str):
         """Returns the semantic `Expression` associated with a given `LexicalItem` in this language.
 
         Parameters:
@@ -1724,19 +1888,19 @@ class Language:
         Returns:
             The logical expression representing the lexical item's meaning.
         """
-        row = self._grammar_idx.loc[lexical_item.token]
+        row = self._grammar_idx.loc[token]
         return self.get_semantic_rule(row['SemanticRuleName']).expression
 
-    def get_gloss(self, morpheme: 'Morpheme') -> tuple:
-        """Returns the gloss strings associated with a given `Morpheme` in this language.
+    def get_gloss(self, token: str) -> tuple:
+        """Returns the gloss strings associated with a given token in this language.
 
         Parameters:
-            morpheme: A `Morpheme` object.
+            token: The string token identifying a lexical item (e.g. ``'man'``).
 
         Returns:
             A tuple of (gloss_text, gloss_morphemic).
         """
-        L = self._grammar_idx.query("IsPrimitive == 1").loc[morpheme.token]
+        L = self._grammar_idx.query("IsPrimitive == 1").loc[token]
         syntax_rule_name = L.SyntaxRuleName
         gloss_text = self._mediolect_idx.loc[syntax_rule_name, 'GlossText']
         gloss = self._mediolect_idx.loc[syntax_rule_name, 'GlossMorphemic']
@@ -2498,8 +2662,6 @@ def load(path: str, name: str='English (Demo)') -> Language:
     
     # get struct directory contents
     dir = listdir(f'{path}/struct/')
-    ##DEBUG##
-    # print(dir)
     
     # check all necessary components present
     assert 'mediolect.csv' in dir
@@ -2523,7 +2685,7 @@ def load_information_state(name: str) -> InformationState:
     """Loads an `InformationState` corresponding to a semantic model defined by a JSON file.
 
     Pass a bare model name (e.g. ``'socrates'``) to load from the bundled
-    ``language/demo/models/`` directory, or a full file path ending in ``.json``.
+    ``data/demo/models/`` directory, or a full file path ending in ``.json``.
 
     Expected Format:
 
@@ -2542,7 +2704,7 @@ def load_information_state(name: str) -> InformationState:
     # resolve bare name to bundled models directory
     if not name.endswith('.json'):
         _dir = path.dirname(path.abspath(__file__)).replace('\\', '/')
-        resolved = f'{_dir}/../language/demo/models/{name}.json'
+        resolved = f'{_dir}/../data/demo/models/{name}.json'
     else:
         resolved = name[:-1] if name[-1] == '/' else name
 
@@ -2579,6 +2741,10 @@ def load_builtin(item: str) -> object:
             "type": "Language",
             "args": {"name": "English (Demo)"}
         },
+        "chomsky": {
+            "type": "Language",
+            "args": {"name": "Chomsky, N. (1957). Syntactic Structures. The Hague: Mouton & Co."}
+        },
         "socrates": {
             "type": "InformationState",
             "args": {}
@@ -2594,11 +2760,11 @@ def load_builtin(item: str) -> object:
     kwargs = objects[item]['args']
 
     if _type == 'Language':
-        return load(f"{dir}/../language/{item}", **kwargs)
+        return load(f"{dir}/../data/{item}", **kwargs)
     elif _type == 'InformationState':
-        return load_information_state(f"{dir}/../language/demo/models/{item}.json")
+        return load_information_state(f"{dir}/../data/demo/models/{item}.json")
     elif _type == 'Alphabet':
-        csv_path = f"{dir}/../language/demo/ortho/alphabet.csv"
+        csv_path = f"{dir}/../data/demo/ortho/alphabet.csv"
         data = pd.read_csv(csv_path, dtype=str).fillna('')
         return Alphabet(data)
     else:

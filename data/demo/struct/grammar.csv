@@ -1,5 +1,5 @@
 ﻿Marker,IsPrimitive,SyntaxRuleName,SemanticRuleName,Description,Comments
-L0,0,F0,G0,Quantifier modification of common noun,
+L0,0,F0,G0(^NP),Quantifier modification of common noun,
 a,1,#a,^INDEF,,
 man,1,#man,^man,,
 men,1,#men,^men,,

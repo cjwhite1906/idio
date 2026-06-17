@@ -1,0 +1,11 @@
+Marker,IsPrimitive,SyntaxRuleName,SemanticRuleName,Description,Comments
+L1,0,F1,"G0(^NADJ)",Adjective modification of a plural noun,
+L2,0,F2,G0(^NADJ),Adjective modification of noun-adjective adjunct,
+L3,0,F3,G0(^NNP),Adjective-noun adjunct to plural-quantified noun phrase,
+L4,0,F4,G1(^VP),Verb phrase with adverbial modifier,
+L5,0,F5,G0(^S),Declarative sentence,
+colorless,1,#colorless,^colorless,,
+green,1,#green,^green,,
+ideas,1,#ideas,^ideas,,
+sleep,1,#sleep,^sleep,,
+furiously,1,#furiously,^furiously,,

@@ -1,0 +1,10 @@
+Marker,SemanticRuleFormula,Description,Comments
+^colorless,\x . _colorless(x),,
+^green,\x . _green(x),,
+^ideas,\x . _ideas(x),,
+^sleep,\x . _sleep(x),,
+^furiously,\P x . (_furiously(P)(x)),Adverb as intersective VP modifier,
+^NADJ,\P Q x . (P(x) & Q(x)),,
+^NNP,"\P Q R. (exists x . (P(x) & R(x)))",Plural-quantified noun phrase,
+^VP,\P Q . P(Q),,
+^S,\P Q . P(Q),,

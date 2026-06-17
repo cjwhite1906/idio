@@ -106,7 +106,7 @@ const elements = {
     node('SemanticRule',     'rules',     'marker: str|expression: Expression', 'apply(z, x, y)'),
     node('SyntheticRule',    'rules',     'category: FeatureSet', ''),
     node('SyntaxRule',       'rules',     'marker: str|operation: str|constituents: tuple|head: Feature|formula: str',
-                                          'apply(seq, marker, strict)|integrate(seq)'),
+                                          'apply(seq, marker, strict)|assemble(seq)'),
     node('ConstructionRule', 'rules',     'phonemes: PhonemicSequence|is_word: bool|token: str', 'apply(*args)'),
     node('GrammarRule',    'grammarrule',     'marker: str|syntactic_rule: SyntheticRule|semantic_rule: SemanticRule',
                                         'apply(x)|merge(seq)'),

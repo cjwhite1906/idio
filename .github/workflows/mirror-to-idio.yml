@@ -1,0 +1,19 @@
+name: Mirror main to public idio repo
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Push main to cjwhite1906/idio
+        run: |
+          git remote add idio-public https://x-access-token:${{ secrets.MIRROR_TOKEN }}@github.com/cjwhite1906/idio.git
+          git push idio-public main:main
